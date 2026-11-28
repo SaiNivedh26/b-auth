@@ -9,6 +9,7 @@
 name: Build extension
 
 on:
+  # Covers direct pushes AND merged pull requests: merging a PR into main (merge, squash or rebase) is a push to main.
   push:
     branches: [main]
   workflow_dispatch:
