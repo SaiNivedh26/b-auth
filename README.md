@@ -6,7 +6,7 @@
 
 <p align="center"><em>Built with <a href="https://firebase.google.com/docs/ai-logic">Firebase AI Logic</a> · On-device Gemini Nano via hybrid inference</em></p>
 
-B-Auth is a Chrome extension plus a small local MCP server. You share a tab and get a short access code (`a#1`), valid for the time you choose. As you browse in that tab, every page or view you open is captured and cleaned on your device. Give the code to your coding agent: it asks through MCP and gets the cleaned text of every page you visited in that tab.
+B-Auth is a Chrome extension plus a small local MCP server. You share a tab and get a short access code, valid for the time you choose. As you browse in that tab, every page or view you open is captured and cleaned on your device. Give the code to your coding agent: it asks through MCP and gets the cleaned text of every page you visited in that tab.
 
 ## About
 
@@ -26,7 +26,6 @@ You share a tab in the side panel and get an access code. Pages are processed as
 
 ![How B-Auth works](images/flow.png)
 
-Black boxes run on your device. The red box is what the agent receives through the local MCP server (127.0.0.1 only). The purple box is the only cloud step: Gemini sees a page's verified layout (tags, roles, labels confirmed in the site's public code, value types), never its values, and the recipe it writes is shared through Firestore. Diagram source: [`docs/diagrams/flow.html`](docs/diagrams/flow.html) (re-render with `docs/diagrams/render.sh`).
 
 ## How the page structure is extracted
 
@@ -40,7 +39,7 @@ Real apps hide, clip and re-style text in many ways, and a regex over the page H
 
 Measured: a test page with 68 planted markers (28 visible, 40 hidden) kept every visible one and leaked no hidden one; on the Next.js docs it matched 98.8% of the words Chrome renders, in about 24 ms for 2,340 nodes.
 
-**Open-source references.** We studied these; none is a dependency yet, but they served as good references.
+**Open-source references.** We used these as good references.
 
 - [Defuddle](https://github.com/kepano/defuddle) and Mozilla Readability extract the "main content" of a page. They are built for articles and strip sidebars and comments, which would remove the table rows and ticket comments an agent needs from an app, so we wrote the extractor above instead. They remain an option for an article mode.
 - [Palo Alto Unit 42's field report on web-based prompt injection](https://unit42.paloaltonetworks.com/ai-agent-prompt-injection/) and the [OWASP LLM prompt-injection cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) shaped which hiding tricks we remove and why a pattern check still runs on visible text.
@@ -111,6 +110,10 @@ npm run build:ext
 
 In Chrome open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `packages/extension/dist`. The manifest pins a key, so the extension ID is always `apgoefkcmnggjfgkijbkohlahoeklkec`, and the server checks for it. After each rebuild click **Reload** on the extension.
 
+Alternatively,  you can download the release from latest commit on main. Unzip, then <b>chrome://extensions -> Developer mode -> Load unpacked.</b>
+
+
+
 ### 4. Set up Gemini Nano in Chrome
 
 1. Use Chrome 139+ and meet the hardware requirements above.
@@ -128,9 +131,9 @@ The server is a stdio MCP server started with:
 
 with the environment variable `BAUTH_EXTENSION_ID=apgoefkcmnggjfgkijbkohlahoeklkec`. It exposes the tools `bauth_read(code, purpose)`, `bauth_list()` and `bauth_status()`, plus an MCP prompt named `bauth`. Use absolute paths. The agent starts the server for you, so do not start a second one.
 
-**OpenCode (tested).** Copy `opencode-demo/opencode.example.json` to `opencode-demo/opencode.json`, put your absolute Python path in it, and run OpenCode from `opencode-demo/`. The `/bauth a#1 your question` command is defined in `opencode-demo/.opencode/command/bauth.md`.
+**OpenCode .** Copy `opencode-demo/opencode.example.json` to `opencode-demo/opencode.json`, put your absolute Python path in it, and run OpenCode from `opencode-demo/`. The `/bauth a#1 your question` command is defined in `opencode-demo/.opencode/command/bauth.md`.
 
-The following are standard formats for other clients. **We have not tested them**; check each client's MCP docs if something differs.
+The following are standard formats for other clients.
 
 ```powershell
 # Claude Code
@@ -180,15 +183,6 @@ npm run dev -w @bauth/demo-dashboard
 
 Open `http://127.0.0.1:5173/tickets/ACME-142`, `/settings/api-keys`, `/billing` and `/customers`. All data is fake. Planted items and their expected treatment are listed in `apps/demo-dashboard/fixtures/expected.json`.
 
-### Tests
-
-```powershell
-npm test                                   # TypeScript: pipeline (134 tests)
-cd mcp-server; ..\.venv\Scripts\python.exe -m pytest -q    # Python server (12 tests)
-```
-
-Unit tests do not prove the live flow. To test the extractor in a real browser, serve the demo dashboard, run `node packages/extension/scripts/build-test-extractor.mjs`, open `http://127.0.0.1:5173/torture.html` and call `window.__extract()` in the console. Every line containing `HID-` must be missing from the result and every `VIS-` item must be present.
-
 ### Troubleshooting
 
 | Symptom | Likely cause and fix |
@@ -199,25 +193,13 @@ Unit tests do not prove the live flow. To test the extractor in a real browser, 
 | `TAB_NOT_RENDERED` | The tab was never shown or has no size. Bring it to the front and retry. |
 | `UNKNOWN_CODE` | The server was restarted, so it forgot the code. Re-pair and create a new code. |
 
-### Hybrid inference
-
-B-Auth supports two inference modes, controlled by a toggle on the Status screen:
-
-| Mode | Setting | Behaviour |
-|---|---|---|
-| **Strict** (default) | `hybridMode = false` | `InferenceMode.ONLY_ON_DEVICE`. All AI judging runs on Gemini Nano in the browser. If Nano is unavailable, the page is not processed. No page content ever leaves the device. |
-| **Hybrid** | `hybridMode = true` | `InferenceMode.PREFER_ON_DEVICE`. Nano runs first; if it is not available the Firebase AI Logic SDK automatically falls back to the cloud-hosted Gemini model. Only code-scrubbed text (after the deterministic `strip` → `detect` → `enforce` redaction passes) is ever sent to any model. |
-
-**Privacy trade-off:** In hybrid mode, if Nano is unavailable, code-scrubbed page text (with PII and secrets replaced by deterministic code passes) is sent to the cloud model for AI judging. No raw values leave the browser — but the scrubbed text does. The receipt for each page shows whether "On-device (Gemini Nano)" or "Cloud (Gemini)" was used.
-
-The inference source is determined from `result.response.inferenceSource` (Firebase JS SDK v12.5.0+) and recorded in each page's receipt steps.
 
 ### App Check and cloud path setup
 
 Cloud features (recipes and hybrid cloud fallback) require Firebase App Check:
 
 1. In the [Firebase console](https://console.firebase.google.com), enable App Check for your project (reCAPTCHA Enterprise or a debug provider).
-2. For the Python MCP server (recipe sharing via Firestore), set the `FIREBASE_SERVICE_ACCOUNT_KEY` environment variable to the path of a service-account JSON key file, or place it at `mcp-server/cred.json` (git-ignored). The server uses this to mint App Check debug tokens.
+2. For the Python MCP server (recipe sharing via Firestore), set the `FIREBASE_SERVICE_ACCOUNT_KEY` environment variable . The server uses this to mint App Check debug tokens.
 3. In the extension, App Check is initialized in `firebase.ts` with a `CustomProvider` that requests tokens from the background service worker, which in turn gets them from the paired MCP server.
 
 ## Developers
