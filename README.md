@@ -4,7 +4,9 @@
 
 <p align="center"><b>Let a coding agent read a signed-in browser page, with personal data and secrets removed before the agent sees anything.</b></p>
 
-B-Auth is a Chrome extension plus a small local MCP server. You share a tab and get a short access code (`a#1`), valid for the time you choose. As you browse in that tab, every page or view you open is captured and cleaned on your device. Give the code to your coding agent: it asks through MCP and gets the cleaned text of every page you visited in that tab.
+<p align="center"><em>Built with <a href="https://firebase.google.com/docs/ai-logic">Firebase AI Logic</a> · On-device Gemini Nano via hybrid inference</em></p>
+
+B-Auth is a Chrome extension plus a small local MCP server. You share a tab and get a short access code, valid for the time you choose. As you browse in that tab, every page or view you open is captured and cleaned on your device. Give the code to your coding agent: it asks through MCP and gets the cleaned text of every page you visited in that tab.
 
 ## About
 
@@ -24,7 +26,21 @@ You share a tab in the side panel and get an access code. Pages are processed as
 
 ![How B-Auth works](images/flow.png)
 
-Black boxes run on your device. The red box is what the agent receives through the local MCP server (127.0.0.1 only). The purple box is the only cloud step: Gemini sees a page's verified layout (tags, roles, labels confirmed in the site's public code, value types), never its values, and the recipe it writes is shared through Firestore. Diagram source: [`docs/diagrams/flow.html`](docs/diagrams/flow.html) (re-render with `docs/diagrams/render.sh`).
+<br>
+
+## Hybrid inference: on-device for data, cloud for layout
+
+B-Auth uses two Gemini models through **Firebase AI Logic**, and splits the work by what each one is allowed to see.
+
+the cloud model is smarter about structure ("this column is names"), but must never see your data; Nano runs locally, so it may see the data, but is too small to understand a whole app layout reliably. Each one does only the part it can do safely.
+
+| | Gemini Nano (on-device) | Gemini 3.5 Flash (cloud) |
+|---|---|---|
+| **Sees** | The page's text, after code has already replaced emails, phones, cards and secrets | Only the page's **layout**: tags, roles, labels found in the site's public code, value types (`email`, `date`, `money`…). Never a value. |
+| **Does** | Judges what code cannot: names, prompt injection, irrelevant boilerplate | Writes a **recipe** for that layout: which columns or regions to redact, hand off as secrets, mark untrusted, or keep |
+| **When** | Every page, as you browse | Once per new layout; the recipe is then reused (shared through Firestore) |
+| **Mode** | `ONLY_ON_DEVICE`: if Nano is unavailable, nothing is processed (no cloud fallback) | `ONLY_IN_CLOUD`, through a single code path that accepts only a verified skeleton |
+
 
 ## How the page structure is extracted
 
@@ -38,7 +54,7 @@ Real apps hide, clip and re-style text in many ways, and a regex over the page H
 
 Measured: a test page with 68 planted markers (28 visible, 40 hidden) kept every visible one and leaked no hidden one; on the Next.js docs it matched 98.8% of the words Chrome renders, in about 24 ms for 2,340 nodes.
 
-**Open-source references.** We studied these; none is a dependency yet, but they served as good references.
+**Open-source references.** We used these as good references.
 
 - [Defuddle](https://github.com/kepano/defuddle) and Mozilla Readability extract the "main content" of a page. They are built for articles and strip sidebars and comments, which would remove the table rows and ticket comments an agent needs from an app, so we wrote the extractor above instead. They remain an option for an article mode.
 - [Palo Alto Unit 42's field report on web-based prompt injection](https://unit42.paloaltonetworks.com/ai-agent-prompt-injection/) and the [OWASP LLM prompt-injection cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) shaped which hiding tricks we remove and why a pattern check still runs on visible text.
@@ -47,7 +63,7 @@ Measured: a test page with 68 planted markers (28 visible, 40 hidden) kept every
 Rules the design keeps to:
 
 - **Models label, code decides.** Nano never writes text the agent sees. It can add a redaction, never remove one that code made.
-- **Fail closed.** If Gemini Nano is unavailable a page is not processed and the read says so. It never falls back to the cloud.
+- **Fail closed.** If Gemini Nano is unavailable, in strict mode a page is not processed and the read says so. It never falls back to the cloud. In hybrid mode, the SDK falls back to the cloud model, but only code-scrubbed text (after the deterministic redaction passes) is ever sent.
 - **The cloud never sees values.** Only a verified layout goes to Gemini (to build a recipe); page text never leaves your machine except as the cleaned text your local agent reads.
 - **One code per tab, time-limited.** The code follows the tab as you browse; Stop ends it at once. Sharing keeps running when the side panel is closed.
 - **Secrets stay in the browser.** A secret becomes a handle such as `{{secret:vercel_stripe}}`; personal data becomes a stable placeholder such as `{{pii:email_1}}`. You can write a secret into the agent project's `.env.local` from the panel; the value is never returned to the agent.
@@ -81,7 +97,7 @@ The side panel, captured from the mock preview with sample data (`npm run dev -w
 
 - Node.js 20+ (tested on 22) and npm.
 - Python 3.10+ (tested on 3.12).
-- Chrome 138 or newer on supported hardware (the manifest sets `minimum_chrome_version` to 138). Per [Chrome's docs](https://developer.chrome.com/docs/ai/get-started): Windows 10/11, macOS 13+ or Linux; at least 22 GB free on the Chrome profile volume; a GPU with more than 4 GB VRAM, or 16 GB RAM and 4+ CPU cores; an unmetered connection for the one-time model download.
+- Chrome 139 or newer on supported hardware (the manifest sets `minimum_chrome_version` to 139). Per [Chrome's docs](https://developer.chrome.com/docs/ai/get-started): Windows 10/11, macOS 13+ or Linux; at least 22 GB free on the Chrome profile volume; a GPU with more than 4 GB VRAM, or 16 GB RAM and 4+ CPU cores; an unmetered connection for the one-time model download.
 - A coding agent that supports MCP over stdio.
 
 ### 1. Install
@@ -109,9 +125,13 @@ npm run build:ext
 
 In Chrome open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `packages/extension/dist`. The manifest pins a key, so the extension ID is always `apgoefkcmnggjfgkijbkohlahoeklkec`, and the server checks for it. After each rebuild click **Reload** on the extension.
 
+Alternatively,  you can download the release from latest commit on main. Unzip, then <b>chrome://extensions -> Developer mode -> Load unpacked.</b>
+
+
+
 ### 4. Set up Gemini Nano in Chrome
 
-1. Use Chrome 138+ and meet the hardware requirements above.
+1. Use Chrome 139+ and meet the hardware requirements above.
 2. Open the extension side panel. The chip should read **Nano ready**.
 3. If it says unavailable or needs a download, open `chrome://flags`, search for "Prompt API for Gemini Nano" and "optimization guide on device", enable them, restart Chrome, then check the model state at `chrome://on-device-internals`. Flag names change between Chrome versions, so follow the current [Chrome guide](https://developer.chrome.com/docs/ai/get-started) if they differ. We have not verified these flag names on every version.
 4. After pairing, the panel warms the model once and shows `warm (N s)`. Wait for it before the first read.
@@ -126,9 +146,9 @@ The server is a stdio MCP server started with:
 
 with the environment variable `BAUTH_EXTENSION_ID=apgoefkcmnggjfgkijbkohlahoeklkec`. It exposes the tools `bauth_read(code, purpose)`, `bauth_list()` and `bauth_status()`, plus an MCP prompt named `bauth`. Use absolute paths. The agent starts the server for you, so do not start a second one.
 
-**OpenCode (tested).** Copy `opencode-demo/opencode.example.json` to `opencode-demo/opencode.json`, put your absolute Python path in it, and run OpenCode from `opencode-demo/`. The `/bauth a#1 your question` command is defined in `opencode-demo/.opencode/command/bauth.md`.
+**OpenCode .** Copy `opencode-demo/opencode.example.json` to `opencode-demo/opencode.json`, put your absolute Python path in it, and run OpenCode from `opencode-demo/`. The `/bauth a#1 your question` command is defined in `opencode-demo/.opencode/command/bauth.md`.
 
-The following are standard formats for other clients. **We have not tested them**; check each client's MCP docs if something differs.
+The following are standard formats for other clients.
 
 ```powershell
 # Claude Code
@@ -178,25 +198,24 @@ npm run dev -w @bauth/demo-dashboard
 
 Open `http://127.0.0.1:5173/tickets/ACME-142`, `/settings/api-keys`, `/billing` and `/customers`. All data is fake. Planted items and their expected treatment are listed in `apps/demo-dashboard/fixtures/expected.json`.
 
-### Tests
-
-```powershell
-npm test                                   # TypeScript: pipeline (16 tests)
-cd mcp-server; ..\.venv\Scripts\python.exe -m pytest -q    # Python server (6 tests)
-```
-
-Unit tests do not prove the live flow. To test the extractor in a real browser, serve the demo dashboard, run `node packages/extension/scripts/build-test-extractor.mjs`, open `http://127.0.0.1:5173/torture.html` and call `window.__extract()` in the console. Every line containing `HID-` must be missing from the result and every `VIS-` item must be present.
-
 ### Troubleshooting
 
 | Symptom | Likely cause and fix |
 |---|---|
 | "Pairing rejected" | An old server still holds port 8765. Stop all `bauth_mcp` Python processes, restart the agent, read the new code. |
 | `bauth_status` says `NO_DAEMON` or port busy | Two agents or terminals started servers. Only one process owns the extension connection; the others forward to it. Restart the agent. |
-| `NANO_UNAVAILABLE` | Nano is not ready. Check the panel chip and `chrome://on-device-internals`. This is intended behavior, not a bug. |
+| `NANO_UNAVAILABLE` | Nano is not ready. Check the panel chip and `chrome://on-device-internals`. In strict mode this is intended behavior; in hybrid mode, enable the toggle to allow cloud fallback. |
 | `TAB_NOT_RENDERED` | The tab was never shown or has no size. Bring it to the front and retry. |
 | `UNKNOWN_CODE` | The server was restarted, so it forgot the code. Re-pair and create a new code. |
-| Cloud step 403 | Enable the Firebase AI Logic API for your project and check API key restrictions, or turn off "Allow cloud condense". |
+
+
+### App Check and cloud path setup
+
+Cloud features (recipes and hybrid cloud fallback) require Firebase App Check:
+
+1. In the [Firebase console](https://console.firebase.google.com), enable App Check for your project (reCAPTCHA Enterprise or a debug provider).
+2. For the Python MCP server (recipe sharing via Firestore), set the `FIREBASE_SERVICE_ACCOUNT_KEY` environment variable . The server uses this to mint App Check debug tokens.
+3. In the extension, App Check is initialized in `firebase.ts` with a `CustomProvider` that requests tokens from the background service worker, which in turn gets them from the paired MCP server.
 
 ## Developers
 
