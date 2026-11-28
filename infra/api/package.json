@@ -1,0 +1,24 @@
+{
+  "name": "@bauth/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "B-Auth hosted service (Cloud Run): MCP endpoint for agents, accounts, credits, recipe requests.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bauth/pipeline": "*",
+    "@bauth/shared": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^13.10.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0"
+  }
+}
