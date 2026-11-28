@@ -8,6 +8,11 @@ import { probeNano, warmUpNano, nanoEngine } from "./ai";
 import { requestRecipe } from "./cloud-door";
 import { setAppCheckTokenSource } from "./firebase";
 import type { VerifiedSkeleton } from "@bauth/pipeline";
+import { HOSTED } from "./hosted";
+import { startInbox, syncCodes, setNanoReady } from "./inbox";
+
+// Hosted mode: answer agent reads that arrive through the B-Auth service (Firestore inbox).
+if (HOSTED) startInbox();
 
 setAppCheckTokenSource(async (appId) => {
   const r = await chrome.runtime.sendMessage({ target: "background", type: "appcheck", appId });
@@ -23,6 +28,8 @@ chrome.runtime.onMessage.addListener((m, _sender, reply) => {
       case "warm": return { ms: await warmUpNano() };
       case "nano": return { text: await nanoEngine(m.prompt, m.schema) };
       case "recipe": return requestRecipe(m.verified as VerifiedSkeleton, m.models);
+      case "codes": if (HOSTED) { startInbox(); await syncCodes(m.codes); } return null;
+      case "nanoReady": if (HOSTED) setNanoReady(!!m.ready); return null;
       default: throw new Error(`unknown offscreen request ${m.type}`);
     }
   };

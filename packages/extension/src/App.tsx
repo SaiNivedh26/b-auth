@@ -8,6 +8,8 @@ import { ReceiptScreen } from "./ui/ReceiptScreen";
 import { SecretsScreen } from "./ui/SecretsScreen";
 import { StatusScreen } from "./ui/StatusScreen";
 import { LogoTraceLoader } from "./ui/LogoTraceLoader";
+import { SignInScreen } from "./ui/SignInScreen";
+import { ConnectScreen } from "./ui/ConnectScreen";
 
 type Tab = { id: number; title: string; url: string; host: string; fav?: string };
 function hostOf(u: string) { try { return new URL(u).host; } catch { return ""; } }
@@ -48,10 +50,13 @@ export function App() {
   }
 
   const status = st?.status;
-  const paired = !!status?.paired;
-  const checking = !st || (!paired && !!status?.pairingSaved);
+  const hosted = !!status?.hosted;
+  const account = status?.account ?? null;
+  // Hosted mode: "connected" means signed in; there is no local server to pair with.
+  const paired = hosted ? !!account : !!status?.paired;
+  const checking = !st || (!hosted && !paired && !!status?.pairingSaved);
   if (checking) showedLoader.current = true;
-  const showLoader = checking || (showedLoader.current && paired && !loaderDone);
+  const showLoader = checking || (!hosted && showedLoader.current && paired && !loaderDone);
 
   if (showLoader) {
     return (
@@ -70,10 +75,12 @@ export function App() {
   const { sessions, policy, egress } = st!;
   return (
     <div className="app-shell">
-      <Header paired={paired} reconnecting={false} />
+      <Header paired={paired} reconnecting={false} hostedLabel={hosted ? (account ? `${account.credits} credits` : "Signed out") : undefined} />
       {status!.live && <div className="toast" role="status">{status!.live}</div>}
       <div className="screen-content">
-        {!paired ? (
+        {hosted && !account ? (
+          <SignInScreen busy={!!status!.accountBusy} err={status!.accountError ?? ""} onSignIn={P.signIn} />
+        ) : !paired ? (
           <PairScreen pairing={pairing} err={status!.pairError} onPairingChange={setPairing} onPair={() => P.pair(pairing.replace(/\D/g, ""))} onCopy={copy} copied={copied} />
         ) : (
           <>
@@ -89,13 +96,14 @@ export function App() {
               />
             )}
             {nav === "receipt" && <ReceiptScreen sessions={sessions} now={now} open={openPage} onOpen={setOpenPage} onReread={P.reread} onSendLayout={P.sendLayout} />}
-            {nav === "secrets" && <SecretsScreen sessions={sessions} onToEnv={toEnv} />}
+            {nav === "secrets" && <SecretsScreen sessions={sessions} onToEnv={hosted ? undefined : toEnv} />}
             {nav === "status" && <StatusScreen status={status!} policy={policy} egress={egress} />}
+            {nav === "connect" && account && <ConnectScreen account={account} busy={!!status!.accountBusy} err={status!.accountError ?? ""} copied={copied} onCopy={copy} />}
           </>
         )}
       </div>
       <div className="wave-deco" aria-hidden="true" />
-      {paired && <BottomNav active={nav} onChange={setNav} />}
+      {paired && <BottomNav hosted={hosted} active={nav} onChange={setNav} />}
     </div>
   );
 }

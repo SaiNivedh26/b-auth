@@ -5,7 +5,7 @@
  */
 import type { Policy, TabRef } from "@bauth/shared";
 import { buildSkeleton, skeletonHash, parseRecipe, compatibleRecipe, type Capture, type Recipe, type RecipeLookup, type Skeleton } from "@bauth/pipeline";
-import { bridge } from "./bridge";
+import { recipeRemote } from "./recipe-remote";
 import * as store from "./recipes";
 import { siteVocabFor } from "./site-vocab";
 
@@ -39,10 +39,11 @@ export async function lookupRecipe(tab: TabRef, cap: Capture, policy: Policy | n
   const candidates: Recipe[] = Object.values(s.recipes)
     .filter((r) => r.site === skel.host && r.pathTemplate === skel.path && r.fingerprint !== fingerprint && !r.stale)
     .sort((a, b) => b.createdAt - a.createdAt);
-  const sharedAllowed = policy && policy.allow_cloud_recipes !== "off" && !policy.never_send_hosts.includes(host) && bridge.state === "paired";
+  const remote = recipeRemote();
+  const sharedAllowed = policy && policy.allow_cloud_recipes !== "off" && !policy.never_send_hosts.includes(host) && remote;
   if (sharedAllowed) {
     try {
-      const res = await bridge.recipeRpc({ type: "recipe_get", host: skel.host, path: skel.path, fingerprint });
+      const res = await remote({ type: "recipe_get", host: skel.host, path: skel.path, fingerprint });
       if (res.recipe && res.stale) return { ...base, recipe: null, why: `the shared recipe for this layout is marked stale (${res.stale})` };
       if (res.recipe) {
         const shared: Recipe = {
@@ -75,7 +76,8 @@ export async function lookupRecipe(tab: TabRef, cap: Capture, policy: Policy | n
 /** Spot check failed: never apply this recipe again until it is rebuilt. Local first, then the shared store. */
 export async function markStale(r: Recipe, reason: string): Promise<void> {
   await store.markStaleLocal(r, reason);
-  if (bridge.state === "paired") {
-    await bridge.recipeRpc({ type: "recipe_stale", host: r.site, path: r.pathTemplate, fingerprint: r.fingerprint, reason }).catch(() => {});
+  const remote = recipeRemote();
+  if (remote) {
+    await remote({ type: "recipe_stale", host: r.site, path: r.pathTemplate, fingerprint: r.fingerprint, reason }).catch(() => {});
   }
 }

@@ -4,7 +4,8 @@ import type { SessionView } from "../sessions";
 
 interface Props {
   sessions: SessionView[];
-  onToEnv: (code: string, handle: string) => void;
+  /** Self-hosted only: the local server writes the value into the project's .env.local. Absent in the hosted build. */
+  onToEnv?: (code: string, handle: string) => void;
 }
 
 /** Secret handles (values stay in the browser) and the personal values behind placeholders. Shown here only. */
@@ -26,7 +27,7 @@ export function SecretsScreen({ sessions, onToEnv }: Props) {
             {handles.map(({ code, h }) => (
               <li className="secret-row" key={code + h}>
                 <code>{`{{secret:${h}}}`}</code>
-                <button className="btn-ghost-sm" onClick={() => onToEnv(code, h)}><FileDown size={14} />Write to .env.local</button>
+                {onToEnv && <button className="btn-ghost-sm" onClick={() => onToEnv(code, h)}><FileDown size={14} />Write to .env.local</button>}
               </li>
             ))}
           </ul>

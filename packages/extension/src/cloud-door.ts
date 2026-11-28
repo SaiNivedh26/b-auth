@@ -3,7 +3,7 @@
  * It accepts a VerifiedSkeleton, which only the egress guard (verifySkeleton) can produce, and it has one fixed
  * purpose: generate a site recipe. A CI test (one-door.test.ts) fails if any other file calls a cloud model.
  */
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAI, getGenerativeModel, AgentPlatformBackend, InferenceMode } from "firebase/ai";
 import { recipePrompt, recipeResponseSchema, type VerifiedSkeleton } from "@bauth/pipeline";
 import { firebaseApp } from "./firebase";
 
@@ -13,7 +13,9 @@ const TIMEOUT_MS = 45_000; // a hung model must not freeze the panel (seen live:
 
 export async function requestRecipe(v: VerifiedSkeleton, models: string[]): Promise<DoorResult> {
   const prompt = recipePrompt(v);
-  const ai = getAI(firebaseApp(), { backend: new GoogleAIBackend() });
+  // Vertex AI backend (billed to the Google Cloud project), the same as the hosted service's server-side door
+  // (infra/api/src/recipe.ts). The Gemini Developer API backend needs a separate prepaid AI Studio balance.
+  const ai = getAI(firebaseApp(), { backend: new AgentPlatformBackend("global") });
   let last: unknown;
   for (const model of models) {
     const m = getGenerativeModel(ai, {

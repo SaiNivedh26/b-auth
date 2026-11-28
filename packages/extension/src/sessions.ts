@@ -20,6 +20,7 @@ import {
   skeletonHash, renderSkeleton, parseRecipe, type Capture, type NanoEngine, type Recipe, type Skeleton, type VerifiedSkeleton,
 } from "@bauth/pipeline";
 import { bridge } from "./bridge";
+import { recipeRemote } from "./recipe-remote";
 import { captureTab } from "./capture";
 import { siteVocabFor } from "./site-vocab";
 import { lookupRecipe, markStale } from "./recipe-lookup";
@@ -92,7 +93,10 @@ export interface Config {
 }
 let cfg: Config | null = null;
 export function configure(c: Config) { cfg = c; void pumpProcess(); }
-const policy = (): Policy | null => bridge.policy?.values ?? null;
+/** Hosted mode: no local server sends a policy; the background worker sets one from the signed-in account. */
+let hostedPolicy: Policy | null = null;
+export function setHostedPolicy(p: Policy | null) { hostedPolicy = p; changed(); }
+const policy = (): Policy | null => bridge.policy?.values ?? hostedPolicy;
 
 const MAX_VISITS = 40;
 const MAX_READ_CHARS = 60_000;
@@ -145,6 +149,18 @@ export async function restore() {
   }
   version++;
   listeners.forEach((f) => f());
+}
+
+/**
+ * Hosted mode, when the signed-in account changes or signs out: stop every share and forget all processed pages,
+ * placeholders and secret handles, so nothing processed for one account is shown to or reused by another.
+ */
+export async function clearAll() {
+  for (const s of sessions.values()) { s.revoked = true; badge(s); }
+  sessions.clear();
+  counter = 1;
+  changed();
+  await flush();
 }
 
 // ---------- toolbar badge: is the tab's current page processed? ----------
@@ -439,7 +455,7 @@ async function pumpRecipes() {
         if (!parsed.ok || !parsed.recipe.regions.length) { setRecipe(hash, { state: "failed", note: parsed.ok ? "Gemini returned no usable rules" : `rejected: ${parsed.reason}` }); continue; }
         const recipe: Recipe = { ...parsed.recipe, site: v.host, pathTemplate: v.path, fingerprint: hash, model: r.model, createdAt: Date.now() };
         await store.putRecipe(recipe);
-        await bridge.recipeRpc({ type: "recipe_put", host: v.host, path: v.path, fingerprint: hash, recipe: { regions: recipe.regions, fields: recipe.fields }, skeleton: v.verified, model: r.model }).catch(() => {});
+        await recipeRemote()?.({ type: "recipe_put", host: v.host, path: v.path, fingerprint: hash, recipe: { regions: recipe.regions, fields: recipe.fields }, skeleton: v.verified, model: r.model }).catch(() => {});
         setRecipe(hash, { state: "ready", rules: recipe.regions, note: `from ${r.model} in ${(r.ms / 1000).toFixed(1)}s` });
         // Re-process the pages of this layout so the recipe takes effect.
         visitsWith(hash).forEach(({ s, v: x }) => { if (x.cap) enqueueProcess(s, x); });

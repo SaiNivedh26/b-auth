@@ -7,11 +7,12 @@ cred.json
 packages/extension/src/firebase.config.ts
 opencode-demo/opencode.json
 PAIRING_CODE.txt
-
+infra/
 # dependencies and build output
 node_modules/
 .venv/
 dist/
+infra/extension/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -28,3 +29,11 @@ apps/demo-dashboard/public/door-harness.js
 apps/demo-dashboard/public/.appcheck-test-token.json
 
 opencode-demo/**.md
+# OAuth client downloads (hosted infra)
+infra/oauth-client-id.json
+infra/*client*.json
+infra/*oauth*.json
+# Demo download bundle (built by infra/scripts/demo-bundle.sh)
+infra/demo-download/public/
+.firebase/
+infra/demo-site/.vercel/

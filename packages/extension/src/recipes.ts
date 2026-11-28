@@ -31,3 +31,5 @@ export async function markStaleLocal(r: Recipe, reason: string) {
   await save(s);
 }
 export async function logEgress(e: Egress) { const s = await load(); s.egress = [e, ...s.egress].slice(0, 200); await save(s); }
+/** Hosted mode: forget everything learned for the previous account (recipes, decisions, egress log). */
+export async function clearAll() { await chrome.storage.local.remove("bauthCloud"); }

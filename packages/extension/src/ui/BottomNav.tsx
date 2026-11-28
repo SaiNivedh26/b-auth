@@ -1,7 +1,7 @@
 import React from "react";
-import { Layers, FileText, KeyRound, BarChart3 } from "lucide-react";
+import { Layers, FileText, KeyRound, BarChart3, Plug } from "lucide-react";
 
-export type NavTab = "access" | "receipt" | "secrets" | "status";
+export type NavTab = "access" | "receipt" | "secrets" | "status" | "connect";
 
 const items: { id: NavTab; label: string; Icon: typeof Layers }[] = [
   { id: "access", label: "Access", Icon: Layers },
@@ -9,16 +9,19 @@ const items: { id: NavTab; label: string; Icon: typeof Layers }[] = [
   { id: "secrets", label: "Secrets", Icon: KeyRound },
   { id: "status", label: "Status", Icon: BarChart3 },
 ];
+/** Hosted mode adds the Connect tab (agent URL and token). */
+const hostedItems = [...items, { id: "connect" as NavTab, label: "Connect", Icon: Plug }];
 
 interface Props {
+  hosted?: boolean;
   active: NavTab;
   onChange: (tab: NavTab) => void;
 }
 
-export function BottomNav({ active, onChange }: Props) {
+export function BottomNav({ hosted, active, onChange }: Props) {
   return (
     <nav className="bottom-nav" role="tablist" aria-label="Main navigation">
-      {items.map(({ id, label, Icon }) => (
+      {(hosted ? hostedItems : items).map(({ id, label, Icon }) => (
         <button
           key={id}
           role="tab"

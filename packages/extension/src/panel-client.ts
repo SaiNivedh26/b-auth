@@ -5,11 +5,14 @@
 import type { Policy } from "@bauth/shared";
 import type { SessionView } from "./sessions";
 import type { Egress } from "./recipes";
+import type { AccountView } from "./hosted";
 
 export interface PanelState {
   status: {
     paired: boolean; pairingSaved: boolean; pairError: string; live: string; warm: string;
     nano: { state: "ready" | "downloadable" | "downloading" | "unavailable"; quota?: number };
+    /** Hosted mode (infra/) only. */
+    hosted?: boolean; account?: AccountView | null; accountBusy?: boolean; accountError?: string;
   };
   policy: { values: Policy; source: string } | null;
   sessions: SessionView[];
@@ -19,10 +22,16 @@ export interface PanelState {
 let state: PanelState | null = null;
 const listeners = new Set<() => void>();
 let port: chrome.runtime.Port | null = null;
+const tokenListeners = new Set<(token: string) => void>();
+/** A newly created MCP token arrives here once (it is never part of the shared state). */
+export const onToken = (f: (token: string) => void) => { tokenListeners.add(f); return () => { tokenListeners.delete(f); }; };
 
 function connect() {
   port = chrome.runtime.connect({ name: "panel" });
-  port.onMessage.addListener((m) => { if (m?.type === "state") { state = m; listeners.forEach((f) => f()); } });
+  port.onMessage.addListener((m) => {
+    if (m?.type === "state") { state = m; listeners.forEach((f) => f()); }
+    if (m?.type === "token") tokenListeners.forEach((f) => f(String(m.token)));
+  });
   port.onDisconnect.addListener(() => { port = null; setTimeout(connect, 500); }); // the worker restarted
 }
 
@@ -43,3 +52,6 @@ export const reread = (code: string, key: string) => send({ type: "reread", code
 export const sendLayout = (code: string, key: string) => send({ type: "sendLayout", code, key });
 export const goto = (code: string, key: string) => send({ type: "goto", code, key });
 export const toEnv = (code: string, handle: string, dir: string) => send({ type: "toEnv", code, handle, dir });
+export const signIn = () => send({ type: "signIn" });
+export const signOut = () => send({ type: "signOut" });
+export const rotateToken = () => send({ type: "rotateToken" });

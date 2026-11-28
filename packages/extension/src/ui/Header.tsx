@@ -3,11 +3,15 @@ import React from "react";
 interface Props {
   paired: boolean;
   reconnecting: boolean;
+  /** Hosted mode: show the account instead of the bridge. */
+  hostedLabel?: string;
 }
 
-export function Header({ paired, reconnecting }: Props) {
+export function Header({ paired, reconnecting, hostedLabel }: Props) {
   const logoUrl = typeof chrome !== "undefined" && chrome.runtime?.getURL ? chrome.runtime.getURL("icons/logo-full.png") : "icons/logo-full.png";
-  const [cls, label] = paired
+  const [cls, label] = hostedLabel !== undefined
+    ? [paired ? "status-pill--connected" : "status-pill--disconnected", hostedLabel]
+    : paired
     ? ["status-pill--connected", "Bridge Connected"]
     : reconnecting
       ? ["status-pill--reconnecting", "Reconnecting…"]

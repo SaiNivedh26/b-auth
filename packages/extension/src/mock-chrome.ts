@@ -4,6 +4,8 @@
  * pages arriving as if you browsed, sharing more tabs, stopping a code, and a rate-limited recipe.
  * ?mock=1&pair=1 starts unpaired, to see the pairing screen. Also: &hold=reconnect, &read=waiting|reading,
  * &tab=access|receipt|secrets|status and &open=k1 (open that page's details).
+ * Hosted build screens: &hosted=1 (signed in), &hosted=1&signin=1 (sign-in screen), &tab=connect, &token=1 (a new
+ * token, shown once). The account and token are obviously fake demo values.
  */
 export function installChromeMock() {
   if (typeof window === "undefined") return;
@@ -12,6 +14,8 @@ export function installChromeMock() {
 
   const params = new URLSearchParams(window.location.search);
   const startUnpaired = params.get("pair") === "1";
+  const hosted = params.get("hosted") === "1";
+  const demoAccount = { email: "you@gmail.com", plan: "free", credits: 17, hasToken: params.get("token") === "1", mcpUrl: "https://bauth-api-zy5pdzdw3a-uc.a.run.app/mcp" };
   const t0 = Date.now();
   const sampleTabs = [
     { id: 11, title: "Dashboard · PayPal × AG Grid", url: "https://dc171pyg4k4gz.cloudfront.net/analytics/dashboard", favIconUrl: "" },
@@ -32,7 +36,10 @@ export function installChromeMock() {
   let counter = 2;
   const state: any = {
     type: "state",
-    status: { paired: false, pairingSaved: !startUnpaired, pairError: "", live: "", warm: "warm (4.1s)", nano: { state: "ready", quota: 9000 } },
+    status: {
+      paired: false, pairingSaved: !startUnpaired, pairError: "", live: "", warm: "warm (4.1s)", nano: { state: "ready", quota: 9000 },
+      ...(hosted ? { hosted: true, account: params.get("signin") === "1" ? null : demoAccount, accountBusy: false, accountError: "" } : {}),
+    },
     policy: { source: "remote-config", values: { allow_cloud_recipes: "on" } },
     sessions: [{
       code: "a#1", tab: { tabId: 11, url: sampleTabs[0].url, title: sampleTabs[0].title, host: "dc171pyg4k4gz.cloudfront.net" },
@@ -56,6 +63,7 @@ export function installChromeMock() {
   const pinned = params.get("read");
   const setReading = (r?: string) => { if (state.sessions[0]) { state.sessions[0].reading = r; push(); } };
   if (pinned === "waiting" || pinned === "reading") setTimeout(() => setReading(pinned), 2200);
+  if (hosted && params.get("token") === "1") setTimeout(() => listeners.forEach((f) => f({ type: "token", token: "bauth_DEMO-token-not-real-shown-once-in-the-panel" })), 900);
   else setInterval(() => { setReading("waiting"); setTimeout(() => setReading("reading"), 4000); setTimeout(() => setReading(undefined), 6500); }, 14_000);
 
   const noop = () => {};
@@ -70,6 +78,9 @@ export function installChromeMock() {
           onDisconnect: { addListener: noop },
           postMessage: (m: any) => {
             if (m.type === "pair") { state.status.paired = m.code === "123456"; state.status.pairingSaved = state.status.paired; state.status.pairError = state.status.paired ? "" : "Pairing rejected (the mock accepts 123456)"; }
+            if (m.type === "signIn") state.status.account = demoAccount;
+            if (m.type === "signOut") state.status.account = null;
+            if (m.type === "rotateToken") { state.status.account = { ...state.status.account, hasToken: true }; setTimeout(() => listeners.forEach((f) => f({ type: "token", token: "bauth_DEMO-token-not-real-shown-once-in-the-panel" })), 30); }
             if (m.type === "stop") state.sessions = state.sessions.filter((s: any) => s.code !== m.code);
             if (m.type === "extend") state.sessions.forEach((s: any) => { if (s.code === m.code) s.expiresAt += m.minutes * 60_000; });
             if (m.type === "share") state.sessions.push({
