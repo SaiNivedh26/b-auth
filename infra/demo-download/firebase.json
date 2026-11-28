@@ -1,0 +1,19 @@
+{
+  "hosting": {
+    "site": "bauth-demo",
+    "public": "public",
+    "ignore": ["**/.*"],
+    "redirects": [{ "source": "/", "destination": "/bauth-demo.zip", "type": 302 }],
+    "headers": [
+      {
+        "source": "/bauth-demo.zip",
+        "headers": [
+          { "key": "Content-Type", "value": "application/zip" },
+          { "key": "Content-Disposition", "value": "attachment; filename=\"bauth-demo.zip\"" },
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" }
+        ]
+      }
+    ]
+  }
+}
