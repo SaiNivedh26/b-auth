@@ -20,9 +20,41 @@ B-Auth is a Chrome extension plus a small local MCP server. You share a tab and 
 
 ## How it works
 
-You share a tab in the side panel and get an access code. Pages are processed as you browse; the agent's read returns them all.
+You pick tabs in the side panel and get an access code (`a#1`). The agent requests the page with that code; everything below runs locally before any text reaches the agent.
 
-![How B-Auth works](images/flow.png)
+```mermaid
+flowchart TB
+    classDef actor fill:#FFF8F2,stroke:#D2691E,stroke-width:1.5px,color:#1A1A2E
+    classDef bridge fill:#FCE9DA,stroke:#D2691E,stroke-width:1.5px,color:#1A1A2E
+    classDef step fill:#FFFFFF,stroke:#E8D5C6,stroke-width:1.2px,color:#1A1A2E
+    classDef nano fill:#EDEFFF,stroke:#6C63FF,stroke-width:1.8px,color:#1A1A2E
+    classDef out fill:#E6F7EE,stroke:#22A85A,stroke-width:1.8px,color:#1A1A2E
+    classDef opt fill:#FAFAFA,stroke:#B8A89A,stroke-dasharray:5 4,color:#5C5C7A
+
+    A["Coding Agent<br/>bauth_read(code, purpose)"]:::actor
+    B["Local MCP Server<br/>127.0.0.1:8765 · checks code, expiry & read cap"]:::bridge
+    C["B-Auth Chrome Extension<br/>Side panel · tab-bound DOM capture"]:::bridge
+
+    A --> B --> C
+
+    subgraph DEVICE["On-Device Privacy Pipeline"]
+        direction LR
+        S1["1. Extract<br/>Visible text only"]:::step
+        S2["2. Shrink<br/>Relevant lines"]:::step
+        S3["3. Detect<br/>Regex + checksums"]:::step
+        S4["4. Gemini Nano<br/>On-device judge<br/>fails closed"]:::nano
+        S5["5. Enforce<br/>Redact, handles &<br/>drop injections"]:::step
+        S1 --> S2 --> S3 --> S4 --> S5
+    end
+
+    C --> DEVICE
+    DEVICE -->|"Cleaned Markdown + Receipt"| R["Agent receives safe output<br/>Secrets stay in browser (.env.local handoff)"]:::out
+    DEVICE -.->|"Optional: merge tabs / condense"| G["Cloud Gemini<br/>Cleaned text only · re-scanned"]:::opt
+    G -.-> R
+    R ~~~ F["Firebase (optional)<br/>Metadata-only Firestore audit"]:::opt
+
+    style DEVICE fill:#FFF8F2,stroke:#F0E3D8,stroke-width:1.5px,color:#2A211C
+```
 
 Black boxes run on your device. The red box is what the agent receives through the local MCP server (127.0.0.1 only). The purple box is the only cloud step: Gemini sees a page's verified layout (tags, roles, labels confirmed in the site's public code, value types), never its values, and the recipe it writes is shared through Firestore. Diagram source: [`docs/diagrams/flow.html`](docs/diagrams/flow.html) (re-render with `docs/diagrams/render.sh`).
 
@@ -54,9 +86,9 @@ Rules the design keeps to:
 
 ### Screenshots
 
-**Extension side panel**: one code (`a#1`) for the shared tab. Each page or view you opened is a row: status, path, when it was seen, how often you visited it, and a coloured layout chip (same colour, same layout). The current page is outlined; recipe status shows per page, including a rate-limited retry. Clicking a page takes you to it.
+**Extension side panel (`ui-reskin`)**: 4-tab navigation (`Access`, `Receipt`, `Secrets`, `Status`), 6-digit bridge pairing, tab badges (`Code`, `AI`, `Sensitive`), expiry/read-cap policy controls, and on-device receipt & secret handoff views.
 
-![Side panel](images/extension-side-panel.png)
+![Side panel — Grant secure access](images/ui-reskin-access.jpg)
 
 **Agent read** (earlier version): the agent reads a Vercel deployments page and answers from it. Reads now return every page of the tab, with personal data as `{{pii:…}}` placeholders instead of `[redacted:pii]`.
 
@@ -90,7 +122,7 @@ Rules the design keeps to:
 - The evaluation harness (leak rate, recall, latency over a real page set).
 - A second PII pass with Presidio on the server, and a larger secret ruleset (gitleaks-style).
 - Outline-first reads (table of contents, then sections on demand).
-- The polished side panel (shadcn / Aceternity). The current UI is plain CSS.
+- **Side panel UI (`ui-reskin`):** Reskinned in warm light theme with Plus Jakarta Sans & JetBrains Mono, 6-box bridge pairing, 4-tab bottom navigation (`Access`, `Receipt`, `Secrets`, `Status`), tab classification badges (`Code`, `AI`, `Sensitive`), and `.env.local` secret handoff views.
 - Authentication on the local control port, pairing that survives a server restart, a Chrome Web Store build, CI, and macOS/Linux testing.
 
 **Known limits:**

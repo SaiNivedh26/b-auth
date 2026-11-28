@@ -1,6 +1,22 @@
-import React, { useEffect, useState, useSyncExternalStore } from "react";
-import * as P from "./panel-client";
-import type { RecipeStatus, VisitStatus } from "./sessions";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { AccessBundle, CaptureResult, SiteResult } from "@bauth/shared";
+import { runBundle, rescan } from "@bauth/pipeline";
+import { bridge } from "./bridge";
+import { CloudRecipes } from "./CloudRecipes";
+import { captureTab } from "./capture";
+import { lookupRecipe, markStale } from "./recipe-lookup";
+import { nanoEngine, probeNano, warmUpNano, type NanoState } from "./ai";
+
+import { Header } from "./ui/Header";
+import { BottomNav, type NavTab } from "./ui/BottomNav";
+import { PairScreen } from "./ui/PairScreen";
+import { AccessScreen } from "./ui/AccessScreen";
+import { ReceiptScreen } from "./ui/ReceiptScreen";
+import { SecretsScreen } from "./ui/SecretsScreen";
+import { StatusScreen } from "./ui/StatusScreen";
+
+const EXPIRY: [string, number | "once"][] = [["Once", "once"], ["5 min", 5], ["15 min", 15], ["1 h", 60]];
+const SENSITIVE = /(bank|paypal|login|accounts\.google|mail\.google|billing)/i;
 
 const EXPIRY: [string, number][] = [["5 min", 5], ["15 min", 15], ["1 h", 60], ["4 h", 240]];
 type Tab = { id: number; title: string; url: string; host: string; fav?: string };
@@ -27,6 +43,11 @@ export function App() {
   const [now, setNow] = useState(Date.now());
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState("");
+  const [readTabIds, setReadTabIds] = useState<number[]>([]);
+  const counter = useRef(1);
+  const bundlesRef = useRef<AccessBundle[]>([]);
+  bundlesRef.current = bundles;
+  const [activeTab, setActiveTab] = useState<NavTab>("access");
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -48,33 +69,9 @@ export function App() {
     if (dir) P.toEnv(code, handle, dir);
   }
 
-  if (!st) return <div className="app"><p className="muted">Starting B-Auth…</p></div>;
-  const { status, sessions, policy: p, egress } = st;
-  const paired = status.paired;
-  const nanoReady = status.nano.state === "ready";
-  const sharedTabIds = new Set(sessions.map((s) => s.tab.tabId));
-  const shown = tabs
-    .filter((t) => !sharedTabIds.has(t.id) && (t.title + t.host).toLowerCase().includes(filter.toLowerCase()))
-    .sort((a, b) => Number(b.id === activeTab) - Number(a.id === activeTab));
-  const nanoLabel = { ready: "Nano ready", downloadable: "Nano needs download", downloading: "Nano downloading", unavailable: "Nano unavailable" }[status.nano.state];
-
   return (
-    <div className="app">
-      <header>
-        <b>B-Auth</b>
-        <span className={`chip ${paired ? "ok" : "warn"}`}>{paired ? "Paired" : status.pairingSaved ? "Reconnecting…" : "Not paired"}</span>
-        <span className={`chip ${nanoReady ? "ok" : "warn"}`}>{nanoLabel}{status.warm ? ` · ${status.warm}` : ""}</span>
-      </header>
-
-      {!paired && !status.pairingSaved && (
-        <section className="card">
-          <h3>Pair with the local server</h3>
-          <p className="muted">Start the B-Auth server, then enter the 6-digit code it shows (also in mcp-server/PAIRING_CODE.txt). It is remembered until the server restarts.</p>
-          <input inputMode="numeric" maxLength={6} placeholder="000000" value={pairing} onChange={(e) => setPairing(e.target.value)} className="otp" />
-          <button className="primary" onClick={() => P.pair(pairing.trim())} disabled={pairing.length !== 6}>Pair</button>
-          {status.pairError && <p className="err">{status.pairError}</p>}
-        </section>
-      )}
+    <div className="app-shell">
+      <Header paired={paired} />
 
       {status.live && <div className="toast">{status.live}</div>}
 
@@ -173,35 +170,67 @@ export function App() {
         );
       })}
 
-      <section className="card">
-        <h3>Share a tab with your agent</h3>
-        <p className="muted">One code per tab, for the time you choose. Pages are processed on this device as you browse; the agent gets every page you visited in that tab.</p>
-        <div className="seg">
-          {EXPIRY.map(([l, m]) => <button key={l} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>{l}</button>)}
-        </div>
-        <input placeholder="Search tabs" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <ul className="tabs">
-          {shown.map((t) => (
-            <li key={t.id} className={t.id === activeTab ? "active-tab" : ""}>
-              {t.fav ? <img src={t.fav} width={16} height={16} alt="" /> : <span className="fav" />}
-              <span className="tt"><span className="title">{t.title || t.host}</span><span className="muted">{t.id === activeTab ? "this tab · " : ""}{t.host}</span></span>
-              <button className="primary" disabled={!paired || !nanoReady} onClick={() => P.share(t, minutes)}
-                aria-label={`Share ${t.title || t.host}`} title={!paired ? "Pair first" : !nanoReady ? "Gemini Nano is needed" : ""}>Share</button>
-            </li>
-          ))}
-          {!shown.length && <li className="muted">No other tabs to share.</li>}
-        </ul>
-      </section>
-
-      <details className="card">
-        <summary>Cloud activity ({egress.length}) · policy: {p ? `${p.values.allow_cloud_recipes} (${p.source})` : "not paired"}</summary>
-        <p className="muted">Only page layouts (no values) are sent to Gemini, to build recipes. Page content is never stored in the cloud; Firestore holds layout recipes only. Every send is listed here.</p>
-        <ul className="rules">
-          {egress.map((e, i) => (
-            <li key={i}>{new Date(e.at).toLocaleTimeString()} · {e.host}{e.path} · {e.bytes} B · {e.hash.slice(0, 8)} · {e.model} · {e.ok ? "ok" : "failed"} {e.note}</li>
-          ))}
-        </ul>
-      </details>
+      <div className="screen-content">
+        {!paired ? (
+          <PairScreen
+            pairing={pairing}
+            err={err}
+            onPairingChange={setPairing}
+            onPair={pair}
+            onCopy={copy}
+            copied={copied}
+          />
+        ) : (
+          <>
+            {activeTab === "access" && (
+              <AccessScreen
+                tabs={tabs}
+                sel={sel}
+                filter={filter}
+                expiry={expiry}
+                custom={custom}
+                maxReads={maxReads}
+                purpose={purpose}
+                paired={paired}
+                bundles={bundles}
+                now={now}
+                copied={copied}
+                onSelChange={setSel}
+                onFilterChange={setFilter}
+                onExpiryChange={setExpiry}
+                onCustomChange={setCustom}
+                onMaxReadsChange={setMaxReads}
+                onPurposeChange={setPurpose}
+                onCreate={create}
+                onCopy={copy}
+                onRevoke={revoke}
+              />
+            )}
+            {activeTab === "receipt" && (
+              <ReceiptScreen
+                receipts={receipts}
+                handles={handles}
+                onToEnv={toEnv}
+              />
+            )}
+            {activeTab === "secrets" && (
+              <SecretsScreen
+                handles={handles}
+                receipts={receipts}
+                onToEnv={toEnv}
+              />
+            )}
+            {activeTab === "status" && (
+              <>
+                <StatusScreen paired={paired} nano={nano} warm={warm} />
+                <CloudRecipes tabs={tabs} paired={paired} readTabIds={readTabIds} />
+              </>
+            )}
+          </>
+        )}
+      </div>
+      <div className="wave-deco" aria-hidden="true" />
+      {paired && <BottomNav active={activeTab} onChange={setActiveTab} />}
     </div>
   );
 }
