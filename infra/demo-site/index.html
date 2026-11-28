@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B-Auth Demo</title>
+<meta name="description" content="Install the B-Auth demo extension and connect your coding agent to the browser tabs you choose. Pages are cleaned on your device by Gemini Nano.">
+<meta name="theme-color" content="#FFF8F2">
+<link rel="icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFF8F2; --bg-2: #FDEFE3; --card: #FFFFFF; --ink: #22190F; --ink-2: #5B4D42; --ink-3: #8A7B6F;
+    --line: #F0E2D5; --brand: #E0712A; --brand-2: #C9561B; --brand-soft: #FCE6D5; --ok: #1A8F4C; --ok-soft: #E3F5EA;
+    --blue: #2E6BE6; --blue-soft: #E6EEFD; --code-bg: #1B1511; --code-ink: #F6EDE4;
+    --radius: 18px; --shadow: 0 1px 2px rgba(60,30,10,.04), 0 8px 28px rgba(120,60,20,.08);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 "Plus Jakarta Sans", system-ui, -apple-system, Segoe UI, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before { /* soft warm glow behind the hero */
+    content: ""; position: fixed; inset: -20vh -10vw auto -10vw; height: 70vh; z-index: -1; pointer-events: none;
+    background: radial-gradient(60% 60% at 70% 20%, #FAD9BF 0%, rgba(250,217,191,0) 70%), radial-gradient(40% 50% at 10% 0%, #FDE8D6 0%, rgba(253,232,214,0) 70%);
+  }
+  a { color: var(--brand-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  code, kbd, pre { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; }
+  code { font-size: .88em; background: var(--brand-soft); color: #8A3A0E; padding: .12em .42em; border-radius: 6px; }
+  kbd { font-size: .82em; background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; padding: .1em .45em; border-radius: 6px; color: var(--ink); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- header + tab switcher ---------- */
+  header { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(1.4) blur(14px); background: rgba(255,248,242,.82); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 20px; height: 68px; }
+  .bar .logo { height: 30px; width: auto; display: block; }
+  .bar .tag { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-2); background: var(--brand-soft); padding: 4px 10px; border-radius: 999px; }
+  .tabs { margin-left: auto; display: inline-flex; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+  .tabs button { all: unset; cursor: pointer; padding: 8px 18px; border-radius: 999px; font-weight: 600; font-size: 14.5px; color: var(--ink-2); transition: background .2s, color .2s; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { background: linear-gradient(180deg, #EA7D34, #D6621F); color: #fff; box-shadow: 0 4px 14px rgba(214,98,31,.35); }
+  .tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .gh { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; color: var(--ink-2); text-decoration: none; padding: 8px 12px; border-radius: 10px; }
+  .gh:hover { background: var(--brand-soft); color: var(--ink); }
+  .gh svg { width: 18px; height: 18px; }
+
+  section[role="tabpanel"][hidden] { display: none; }
+  .panel-enter { animation: rise .35s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- hero ---------- */
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; align-items: center; padding: 72px 0 40px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--brand-2); background: #fff; border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; box-shadow: var(--shadow); }
+  .eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+  h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.06; letter-spacing: -.025em; margin: 20px 0 18px; font-weight: 800; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, #E0712A, #B8471A); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: 19px; color: var(--ink-2); max-width: 560px; margin: 0 0 30px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; text-decoration: none; padding: 14px 22px; border-radius: 14px; border: 1px solid transparent; cursor: pointer; transition: transform .15s, box-shadow .2s, background .2s; }
+  .btn svg { width: 20px; height: 20px; }
+  .btn-primary { color: #fff; background: linear-gradient(180deg, #EC8240, #D2601E); box-shadow: 0 10px 24px rgba(210,96,30,.32), inset 0 1px 0 rgba(255,255,255,.25); }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(210,96,30,.38); }
+  .btn-ghost { color: var(--ink); background: #fff; border-color: var(--line); }
+  .btn-ghost:hover { border-color: #E8C9AE; }
+  .meta { font-size: 13.5px; color: var(--ink-3); margin-top: 14px; }
+  .meta b { color: var(--ink-2); font-weight: 600; }
+
+  .hero-art { position: relative; justify-self: center; width: min(360px, 100%); }
+  .phone { border-radius: 26px; overflow: hidden; background: #fff; border: 1px solid var(--line); box-shadow: 0 30px 60px rgba(120,60,20,.18), 0 2px 6px rgba(120,60,20,.08); }
+  .phone img { display: block; width: 100%; height: auto; }
+  .hero-art .phone { aspect-ratio: 760 / 1150; }
+  .hero-art .phone img { height: 100%; object-fit: cover; object-position: top; }
+  .float { position: absolute; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; box-shadow: var(--shadow); font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .float.f1 { left: -46px; top: 22%; }
+  .float.f2 { right: -40px; bottom: 16%; }
+  .float i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  /* ---------- generic blocks ---------- */
+  .section { padding: 36px 0; }
+  .section h2 { font-size: 28px; letter-spacing: -.015em; margin: 0 0 6px; }
+  .section .sub { color: var(--ink-2); margin: 0 0 26px; max-width: 720px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
+  .card h3 { margin: 10px 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-2); }
+  .ico svg { width: 20px; height: 20px; }
+
+  .req { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .req .card { padding: 16px 18px; }
+  .req b { display: block; font-size: 15px; }
+  .req span { font-size: 13.5px; color: var(--ink-3); }
+
+  /* install steps */
+  .steps { counter-reset: s; display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  .steps > li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 16px; align-items: start; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+  .steps > li::before { content: counter(s); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(180deg, #EC8240, #D2601E); box-shadow: 0 6px 14px rgba(210,96,30,.28); }
+  .steps h3 { margin: 2px 0 4px; font-size: 17px; }
+  .steps p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .steps .hint { margin-top: 8px; font-size: 13.5px; color: var(--ink-3); }
+
+  .callout { display: flex; gap: 14px; align-items: flex-start; background: var(--blue-soft); border: 1px solid #CFDDFB; border-radius: 14px; padding: 16px 18px; color: #1F3B7A; font-size: 15px; }
+  .callout svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+  .callout.warm { background: var(--brand-soft); border-color: #F5CFB2; color: #6E2E0B; }
+
+  details.faq { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 0 18px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  details.faq summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
+  details.faq summary::-webkit-details-marker { display: none; }
+  details.faq summary::after { content: "+"; color: var(--brand-2); font-weight: 700; font-size: 20px; line-height: 1; }
+  details.faq[open] summary::after { content: "–"; }
+  details.faq p { margin: 0 0 16px; color: var(--ink-2); font-size: 15px; }
+
+  /* ---------- guide ---------- */
+  .guide-hero { padding: 64px 0 18px; text-align: center; }
+  .guide-hero h1 { margin-top: 14px; }
+  .guide-hero .lede { margin: 0 auto; }
+  .toc { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 28px auto 8px; }
+  .toc a { text-decoration: none; font-size: 14px; font-weight: 600; color: var(--ink-2); background: #fff; border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; }
+  .toc a:hover { color: var(--brand-2); border-color: #EBC7A9; }
+
+  .feature { display: grid; grid-template-columns: 340px 1fr; gap: 56px; align-items: center; padding: 56px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+  .feature.flip { grid-template-columns: 1fr 340px; }
+  .feature.flip .shot { order: 2; }
+  .feature .shot .phone { aspect-ratio: 760 / 1240; }
+  .feature .shot .phone img { height: 100%; object-fit: cover; object-position: top; }
+  .feature .shot.tall .phone { aspect-ratio: 760 / 1500; }
+  .step-no { font: 600 13px "JetBrains Mono", monospace; color: var(--brand-2); letter-spacing: .04em; }
+  .feature h2 { font-size: 30px; letter-spacing: -.02em; margin: 6px 0 12px; }
+  .feature p { color: var(--ink-2); margin: 0 0 14px; }
+  .points { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+  .points li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 15px; color: var(--ink-2); }
+  .points li::before { content: ""; width: 18px; height: 18px; margin-top: 3px; border-radius: 6px; background: var(--ok-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231A8F4C' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat; }
+  .points b { color: var(--ink); font-weight: 600; }
+
+  .lights { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .light { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); }
+  .light i { width: 10px; height: 10px; border-radius: 50%; }
+  .light.blue i { background: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); }
+  .light.green i { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+
+  /* code with agent switcher */
+  .code { background: var(--code-bg); color: var(--code-ink); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 40px rgba(30,15,5,.25); margin-top: 18px; }
+  .code-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .code-head button { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; color: #C9B9AA; }
+  .code-head button[aria-selected="true"] { background: rgba(255,255,255,.1); color: #fff; }
+  .code-head .copy { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; color: #C9B9AA; }
+  .code-head .copy:hover { color: #fff; }
+  .code-head .copy svg { width: 15px; height: 15px; }
+  .code pre { margin: 0; padding: 16px 18px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .code .where { padding: 12px 18px 0; font-size: 12.5px; color: #A8988A; font-family: "Plus Jakarta Sans", sans-serif; }
+  .tok { color: #FFB27A; }
+
+  .terminal { margin-top: 22px; border-radius: 14px; overflow: hidden; background: #0d0d0d; box-shadow: 0 18px 40px rgba(20,10,5,.28); border: 1px solid #231c17; }
+  .terminal .tbar { display: flex; gap: 7px; padding: 10px 12px; background: #171310; }
+  .terminal .tbar i { width: 11px; height: 11px; border-radius: 50%; background: #3a302a; }
+  .terminal .tbar i:nth-child(1) { background: #ff5f57; } .terminal .tbar i:nth-child(2) { background: #febc2e; } .terminal .tbar i:nth-child(3) { background: #28c840; }
+  .terminal img { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 13px; color: var(--ink-3); margin-top: 10px; }
+
+  /* data flow */
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .flow .card { position: relative; }
+  .flow .who { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .flow .what { font-size: 18px; font-weight: 700; margin: 6px 0 8px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-top: 12px; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.brand { background: var(--brand-soft); color: var(--brand-2); }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+
+  .next { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(135deg, #2A1D14, #4A2A17); color: #FBEFE4; border-radius: 22px; padding: 30px 32px; margin: 32px 0 8px; box-shadow: 0 20px 44px rgba(60,30,10,.25); }
+  .next h3 { margin: 0 0 4px; font-size: 22px; }
+  .next p { margin: 0; color: #D9C5B5; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 28px 0 44px; color: var(--ink-3); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
+  footer img { height: 22px; opacity: .85; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; padding-top: 44px; gap: 36px; }
+    .hero-art { width: min(320px, 86%); }
+    .float.f1 { left: -18px; } .float.f2 { right: -14px; }
+    .grid-3, .flow { grid-template-columns: 1fr; }
+    .req { grid-template-columns: 1fr 1fr; }
+    .feature, .feature.flip { grid-template-columns: 1fr; gap: 28px; padding: 44px 0; }
+    .feature.flip .shot { order: 0; }
+    .feature .shot { max-width: 340px; width: 100%; margin: 0 auto; }
+    .bar .tag, .gh span { display: none; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 0 16px; }
+    .bar { gap: 10px; }
+    .bar .logo { height: 24px; }
+    .tabs button { padding: 7px 12px; font-size: 13.5px; }
+    .req { grid-template-columns: 1fr; }
+    .steps > li { grid-template-columns: 36px 1fr; padding: 16px; }
+    .steps > li::before { width: 36px; height: 36px; border-radius: 10px; }
+  }
+  @media (max-width: 400px) {
+    .gh { display: none; }
+    .bar .logo { height: 20px; }
+    .tabs { padding: 3px; }
+    .tabs button { padding: 6px 10px; font-size: 12.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a href="#get-started" aria-label="B-Auth Demo home"><img class="logo" src="img/logo.png" alt="B-Auth"></a>
+    <span class="tag">Demo</span>
+    <nav class="tabs" role="tablist" aria-label="Page">
+      <button role="tab" id="tab-start" aria-controls="get-started" aria-selected="true">Get Started</button>
+      <button role="tab" id="tab-guide" aria-controls="guide" aria-selected="false" tabindex="-1">Demo</button>
+    </nav>
+    <a class="gh" href="https://github.com/SaiNivedh26/b-auth" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </div>
+</header>
+
+<main>
+<!-- ============================== GET STARTED ============================== -->
+<section role="tabpanel" id="get-started" aria-labelledby="tab-start" class="panel-enter">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>Demo build · Chrome extension</span>
+        <h1>Let your coding agent read <em>the tabs you choose</em>, safely.</h1>
+        <p class="lede">B-Auth shares a signed-in browser tab with your coding agent for as long as you decide. Every page is cleaned on your own device by Gemini Nano: personal data becomes placeholders and secrets never leave the browser.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://bauth-demo.web.app/bauth-demo.zip" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+            Download bauth-demo.zip
+          </a>
+          <a class="btn btn-ghost" href="#guide" data-goto="guide">See the demo guide</a>
+        </div>
+        <p class="meta"><b>v0.1.0</b> · 914 KB · Chrome 138 or later on desktop · Free, 20 cloud credits per account</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="phone"><img src="img/panel-access.png" alt=""></div>
+        <div class="float f1"><i style="background:var(--ok)"></i>Cleaned on-device</div>
+        <div class="float f2"><i style="background:var(--brand)"></i>Shared for 1 h · a#1</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Before you start</h2>
+      <p class="sub">The demo runs entirely from the downloaded folder. Nothing to install on your computer besides the extension.</p>
+      <div class="req">
+        <div class="card"><b>Google Chrome 138+</b><span>Desktop: Windows, macOS, Linux or ChromeOS</span></div>
+        <div class="card"><b>Gemini Nano</b><span>Chrome's built-in on-device model; B-Auth's Status tab shows when it is ready</span></div>
+        <div class="card"><b>A Google account</b><span>Used only to sign in and to give you a personal agent link</span></div>
+        <div class="card"><b>An MCP-capable agent</b><span>Claude Code, OpenCode, Cursor or any client with remote MCP</span></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Install in two minutes</h2>
+      <p class="sub">Chrome loads the demo as an unpacked extension. Keep the folder where it is afterwards; Chrome runs it from there.</p>
+      <ol class="steps">
+        <li><div><h3>Download and unzip</h3><p>Download <a href="https://bauth-demo.web.app/bauth-demo.zip">bauth-demo.zip</a> and extract it. You get a folder named <code>bauth-demo</code> with a <code>manifest.json</code> inside.</p></div></li>
+        <li><div><h3>Turn on Developer mode</h3><p>Open <code>chrome://extensions</code> in a new tab and switch on <b>Developer mode</b> in the top-right corner.</p></div></li>
+        <li><div><h3>Load the folder</h3><p>Click <b>Load unpacked</b> and select the <code>bauth-demo</code> folder. B-Auth appears in your extension list.</p><p class="hint">Load the folder exactly as downloaded: Google sign-in is tied to this build's extension ID.</p></div></li>
+        <li><div><h3>Open the side panel</h3><p>Pin B-Auth from the puzzle-piece menu in the toolbar, then click its icon. The side panel opens on the right and stays open while you browse.</p></div></li>
+        <li><div><h3>Sign in with Google</h3><p>Click <b>Sign in with Google</b> and choose your account. New accounts start with <b>20 cloud credits</b>.</p></div></li>
+        <li><div><h3>Connect your agent</h3><p>In the <b>Connect</b> tab, create a token and paste the ready-made config into your agent. The <a href="#guide" data-goto="guide">demo guide</a> walks through it.</p></div></li>
+      </ol>
+    </div>
+
+    <div class="section">
+      <div class="callout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <div><b>Gemini Nano not ready yet?</b> Chrome downloads the on-device model the first time it is needed, which can take a few minutes. B-Auth's <b>Status</b> tab shows "Ready" once it is available, and <code>chrome://on-device-internals</code> shows the download in detail. Your device needs enough free disk space and memory for the model.</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Questions</h2>
+      <p class="sub">Short answers to what usually comes up during setup.</p>
+      <details class="faq"><summary>What does my agent actually receive?</summary><p>Only the cleaned text of pages you visited in a shared tab, while its code is active. Names, emails and phone numbers become placeholders such as <code>{{pii:email_1}}</code>; passwords, keys and tokens are withheld. The Receipt tab shows exactly what was sent.</p></details>
+      <details class="faq"><summary>What are cloud credits used for?</summary><p>When B-Auth sees a page layout for the first time, it can ask Gemini in the cloud to build a "recipe" for that layout, using the layout only, never the values. That costs 1 credit. Revisits and pages with a known layout are free, and so are agent reads. At 0 credits everything keeps working on-device.</p></details>
+      <details class="faq"><summary>Sign-in fails or closes immediately.</summary><p>Make sure you loaded the downloaded <code>bauth-demo</code> folder without changes, and that third-party sign-in is not blocked for Chrome. Then open the side panel and try again.</p></details>
+      <details class="faq"><summary>My agent says B-Auth is offline.</summary><p>The agent reaches your browser through B-Auth, so Chrome has to be open with the extension signed in. Open the side panel once; the agent's <code>bauth_status</code> tool reports <code>online=True</code> within a few seconds.</p></details>
+      <details class="faq"><summary>How do I update or remove the demo?</summary><p>To update, download the zip again, replace the folder and click the reload icon on B-Auth in <code>chrome://extensions</code>. To remove, click <b>Remove</b> there; signing out in the Connect tab clears everything B-Auth stored in your browser.</p></details>
+    </div>
+
+    <div class="next">
+      <div><h3>Installed? See what each screen does.</h3><p>From signing in to your agent's first read, in seven short steps.</p></div>
+      <a class="btn btn-primary" href="#guide" data-goto="guide">Open the demo guide →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== DEMO GUIDE ============================== -->
+<section role="tabpanel" id="guide" aria-labelledby="tab-guide" hidden>
+  <div class="wrap">
+    <div class="guide-hero">
+      <span class="eyebrow"><span class="dot"></span>Demo guide</span>
+      <h1>From sign-in to <em>your agent's first read</em></h1>
+      <p class="lede">A tour of the B-Auth side panel. Each step shows the real screen and what happens behind it.</p>
+      <nav class="toc" aria-label="Guide sections">
+        <a href="#g-signin">1 · Sign in</a><a href="#g-connect">2 · Connect</a><a href="#g-share">3 · Share a tab</a>
+        <a href="#g-read">4 · Agent reads</a><a href="#g-receipt">5 · Receipt</a><a href="#g-secrets">6 · Secrets</a><a href="#g-status">7 · Status</a>
+      </nav>
+    </div>
+
+    <article class="feature" id="g-signin">
+      <div class="shot"><div class="phone"><img src="img/panel-signin.png" alt="B-Auth side panel: Sign in to B-Auth with a Sign in with Google button"></div></div>
+      <div>
+        <span class="step-no">STEP 01</span>
+        <h2>Sign in with Google</h2>
+        <p>Open the side panel and choose your Google account. Signing in creates your B-Auth account and gives you a personal link for your agent. Nothing else from your Google account is used.</p>
+        <ul class="points">
+          <li><span><b>20 cloud credits</b> to start, shown in the header pill.</span></li>
+          <li><span><b>Account-scoped data</b>: signing out, or signing in as someone else, clears everything B-Auth stored in this browser.</span></li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="feature flip" id="g-connect">
+      <div class="shot tall"><div class="phone"><img src="img/panel-connect.png" alt="Connect tab with the MCP URL, a newly created token and a Claude Code config snippet"></div></div>
+      <div>
+        <span class="step-no">STEP 02</span>
+        <h2>Connect your agent</h2>
+        <p>The <b>Connect</b> tab has your MCP URL. Click <b>Create token</b>: it is shown once, so copy it right away. B-Auth keeps only a fingerprint of it, and creating a new one switches the old one off.</p>
+        <div class="code" data-snippets>
+          <div class="code-head" role="tablist" aria-label="Agent">
+            <button role="tab" aria-selected="true" data-agent="claude">Claude Code</button>
+            <button role="tab" aria-selected="false" data-agent="opencode">OpenCode</button>
+            <button role="tab" aria-selected="false" data-agent="cursor">Cursor</button>
+            <button class="copy" type="button" aria-label="Copy config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button>
+          </div>
+          <div class="where" data-where>Run in a terminal</div>
+          <pre data-code></pre>
+        </div>
+        <ul class="points">
+          <li><span>Replace <code>&lt;your token&gt;</code> with the token from the panel; the panel's <b>Copy config</b> button fills it in for you.</span></li>
+          <li><span>Your agent gets three tools: <code>bauth_read</code>, <code>bauth_list</code> and <code>bauth_status</code>.</span></li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="feature" id="g-share">
+      <div class="shot tall"><div class="phone"><img src="img/panel-access.png" alt="Access tab with shared code a#1, the pages visited in that tab, and the share-a-tab list with a duration knob"></div></div>
+      <div>
+        <span class="step-no">STEP 03</span>
+        <h2>Share a tab</h2>
+        <p>In the <b>Access</b> tab, tick a tab, turn the knob to choose how long it is shared, and press <b>Share tab</b>. You get a short code such as <code>a#1</code>.</p>
+        <ul class="points">
+          <li><span><b>One code per tab.</b> Every page you open in that tab is cleaned on your device and added to the code's pathway.</span></li>
+          <li><span><b>You set the time.</b> Add 15 minutes any time; <b>Hold to stop</b> ends it at once.</span></li>
+          <li><span><b>Copy /bauth a#1</b> puts a ready-to-send command on your clipboard.</span></li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="feature flip" id="g-read">
+      <div class="shot"><div class="phone"><img src="img/panel-reading.png" alt="A shared code with a green light circling it while the agent reads"></div></div>
+      <div>
+        <span class="step-no">STEP 04</span>
+        <h2>Ask your agent</h2>
+        <p>Send the code and your question, for example <code>/bauth a#2 which commits went to production on Aug 17</code>. The agent calls <code>bauth_read</code>, and B-Auth answers from your browser.</p>
+        <div class="lights"><span class="light blue"><i></i>Blue: waiting for pages to finish cleaning</span><span class="light green"><i></i>Green: your agent is reading</span></div>
+        <figure class="terminal" style="margin-left:0;margin-right:0">
+          <div class="tbar"><i></i><i></i><i></i></div>
+          <img src="img/agent-read.png" alt="OpenCode terminal: the agent uses bauth_read with code a#2 and lists the production deployments on Aug 17">
+        </figure>
+        <figcaption>OpenCode reading a shared Vercel deployments page through B-Auth.</figcaption>
+      </div>
+    </article>
+
+    <article class="feature" id="g-receipt">
+      <div class="shot tall"><div class="phone"><img src="img/panel-receipt.png" alt="Receipt tab: a page with 12 lines shared, 4 protected, 0 withheld, and what the agent gets"></div></div>
+      <div>
+        <span class="step-no">STEP 05</span>
+        <h2>Check the receipt</h2>
+        <p>The <b>Receipt</b> tab lists every page in a shared tab, with exactly what your agent receives and how many lines were shared, protected or withheld.</p>
+        <ul class="points">
+          <li><span><b>What the agent gets</b>: the cleaned text, placeholders included.</span></li>
+          <li><span><b>What Gemini gets</b>: the page layout only, after B-Auth's guard checked that no page values are in it.</span></li>
+          <li><span><b>Recipes</b>: the first time a layout is seen, B-Auth can build a recipe for it in the cloud (1 credit). Later pages with that layout are cleaned faster, for free. <b>Send layout</b> builds one on demand.</span></li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="feature flip" id="g-secrets">
+      <div class="shot"><div class="phone"><img src="img/panel-secrets.png" alt="Secrets tab listing secret handles and personal-data placeholders with their real values"></div></div>
+      <div>
+        <span class="step-no">STEP 06</span>
+        <h2>Secrets stay in the browser</h2>
+        <p>The <b>Secrets</b> tab is the only place the real values appear. Your agent only ever sees the placeholder, and the same person keeps the same placeholder across every page in a tab, so it can still match and count rows.</p>
+        <figure class="terminal" style="margin-left:0;margin-right:0">
+          <div class="tbar"><i></i><i></i><i></i></div>
+          <img src="img/agent-redacted.png" alt="OpenCode terminal: the agent reports that the contact details were redacted and it cannot see a phone number">
+        </figure>
+        <figcaption>Asked for a phone number on a mail page, the agent only sees redaction markers.</figcaption>
+      </div>
+    </article>
+
+    <article class="feature" id="g-status">
+      <div class="shot"><div class="phone"><img src="img/panel-status.png" alt="Status tab: account, Gemini Nano ready, MCP server connected, cloud recipes on with 17 credits left"></div></div>
+      <div>
+        <span class="step-no">STEP 07</span>
+        <h2>Status and credits</h2>
+        <p>The <b>Status</b> tab shows your account, whether Gemini Nano is ready, your agent connection, and how many cloud credits are left. <b>Cloud activity</b> logs every layout that was sent, with its size and the model that answered.</p>
+        <ul class="points">
+          <li><span><b>Credits only pay for recipes.</b> Reading, sharing and on-device cleaning are always free.</span></li>
+          <li><span><b>At 0 credits</b> B-Auth keeps working, cleaning every page with Gemini Nano only.</span></li>
+        </ul>
+      </div>
+    </article>
+
+    <div class="section" style="border-top:1px solid var(--line); padding-top:56px">
+      <h2>What leaves your device</h2>
+      <p class="sub">B-Auth is built so that each party gets the least it needs.</p>
+      <div class="flow">
+        <div class="card"><div class="who">Your browser</div><div class="what">Full page content</div><p>Read and cleaned locally by Gemini Nano. Real names, emails and secrets are kept here and shown only in the Secrets tab.</p><span class="pill ok">Stays on device</span></div>
+        <div class="card"><div class="who">Your agent</div><div class="what">Cleaned text only</div><p>Relayed through B-Auth when the agent asks, only for active codes. The relay copy is deleted as soon as it is delivered.</p><span class="pill blue">On request, while shared</span></div>
+        <div class="card"><div class="who">Gemini in the cloud</div><div class="what">Page layout only</div><p>Tags, headings and value types, never the values. Called through Firebase AI Logic, 1 credit per new layout.</p><span class="pill brand">Layout, never values</span></div>
+      </div>
+    </div>
+
+    <div class="next">
+      <div><h3>Ready to try it?</h3><p>Download the demo build and follow the six install steps.</p></div>
+      <a class="btn btn-primary" href="#get-started" data-goto="get-started">Get Started →</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="img/logo.png" alt="B-Auth">
+    <span>Open source under Apache 2.0 · <a href="https://github.com/SaiNivedh26/b-auth" target="_blank" rel="noopener">github.com/SaiNivedh26/b-auth</a></span>
+  </div>
+</footer>
+
+<script>
+  // ---------- two-tab switcher (hash-based, so links and the back button work) ----------
+  const tabs = { "get-started": document.getElementById("tab-start"), guide: document.getElementById("tab-guide") };
+  const sectionFor = (hash) => {
+    const id = (hash || "").replace("#", "");
+    if (id === "guide" || id.startsWith("g-")) return "guide";
+    return "get-started";
+  };
+  function show(name, focus) {
+    for (const [id, btn] of Object.entries(tabs)) {
+      const on = id === name, panel = document.getElementById(id);
+      btn.setAttribute("aria-selected", on); btn.tabIndex = on ? 0 : -1;
+      if (on && panel.hidden) { panel.hidden = false; panel.classList.remove("panel-enter"); void panel.offsetWidth; panel.classList.add("panel-enter"); }
+      if (!on) panel.hidden = true;
+    }
+    if (focus) tabs[name].focus();
+  }
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function route() {
+    const name = sectionFor(location.hash);
+    show(name);
+    const target = location.hash.startsWith("#g-") ? document.querySelector(location.hash) : null;
+    // Scroll after the browser's own hash jump and after the panel is laid out (it was hidden until now).
+    const go = () => target ? window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 76, behavior: "instant" }) : window.scrollTo({ top: 0, behavior: "instant" });
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    setTimeout(go, 120);
+  }
+  tabs["get-started"].addEventListener("click", () => { location.hash = "get-started"; });
+  tabs.guide.addEventListener("click", () => { location.hash = "guide"; });
+  document.querySelector(".tabs").addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const next = sectionFor(location.hash) === "guide" ? "get-started" : "guide";
+    location.hash = next; show(next, true);
+  });
+  document.querySelectorAll("[data-goto]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); location.hash = a.dataset.goto; }));
+  window.addEventListener("hashchange", route);
+  route();
+
+  // ---------- agent config snippets (placeholder token; the real one is copied from the panel) ----------
+  const URL_ = "https://bauth-api-zy5pdzdw3a-uc.a.run.app/mcp";
+  const T = "&lt;your token&gt;";
+  const snippets = {
+    claude: { where: "Run in a terminal", code: `claude mcp add --transport http bauth ${URL_} \\\n  --header "Authorization: Bearer <span class="tok">${T}</span>"` },
+    opencode: { where: "Add to opencode.json in your project", code: `{\n  "mcp": {\n    "bauth": {\n      "type": "remote",\n      "url": "${URL_}",\n      "headers": { "Authorization": "Bearer <span class="tok">${T}</span>" }\n    }\n  }\n}` },
+    cursor: { where: "Add to ~/.cursor/mcp.json", code: `{\n  "mcpServers": {\n    "bauth": {\n      "url": "${URL_}",\n      "headers": { "Authorization": "Bearer <span class="tok">${T}</span>" }\n    }\n  }\n}` },
+  };
+  const box = document.querySelector("[data-snippets]");
+  const pre = box.querySelector("[data-code]"), where = box.querySelector("[data-where]");
+  let agent = "claude";
+  function setAgent(a) {
+    agent = a; pre.innerHTML = snippets[a].code; where.textContent = snippets[a].where;
+    box.querySelectorAll("[data-agent]").forEach((b) => b.setAttribute("aria-selected", b.dataset.agent === a));
+  }
+  box.querySelectorAll("[data-agent]").forEach((b) => b.addEventListener("click", () => setAgent(b.dataset.agent)));
+  box.querySelector(".copy").addEventListener("click", async (e) => {
+    const label = e.currentTarget.querySelector("span");
+    try { await navigator.clipboard.writeText(pre.textContent); label.textContent = "Copied"; }
+    catch { label.textContent = "Select and copy"; }
+    setTimeout(() => (label.textContent = "Copy"), 1400);
+  });
+  setAgent("claude");
+</script>
+</body>
+</html>
