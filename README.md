@@ -123,6 +123,27 @@ The side panel, captured from the mock preview with sample data (`npm run dev -w
 
 ![retract](images/retract.png)
 
+## Hosted demo (no local server)
+
+A hosted build signs in with Google instead of pairing with a local server; your agent connects to a personal MCP URL over HTTPS. Pages are still cleaned on your device by Gemini Nano. Cloud recipes are built server-side through Firebase AI Logic, 1 credit per new layout (20 per account).
+
+- **Install guide and walkthrough:** [bauth-demo.vercel.app](https://bauth-demo.vercel.app)
+- **Download the demo build:** [bauth-demo.web.app](https://bauth-demo.web.app) (`bauth-demo.zip`, load it unpacked in `chrome://extensions`)
+- **How it is built and deployed:** [`infra/PLAN.md`](infra/PLAN.md) (Cloud Run, Firestore, Firebase Auth; everything hosted lives in `infra/`)
+
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <p><b>Sign in.</b> One Google sign-in replaces pairing; new accounts start with 20 cloud credits.</p>
+      <img src="images/panel-hosted-signin.png" width="320" alt="Hosted build: Sign in with Google">
+    </td>
+    <td width="50%" valign="top" align="center">
+      <p><b>Connect.</b> Your MCP URL, a token shown once, and ready-to-paste config for Claude Code, OpenCode and Cursor.</p>
+      <img src="images/panel-hosted-connect.png" width="320" alt="Hosted build: Connect your agent">
+    </td>
+  </tr>
+</table>
+
 ## Setup
 
 ### Requirements
