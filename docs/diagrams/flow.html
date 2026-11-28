@@ -71,29 +71,29 @@ function arrow(points, color, opts = {}) {
   }
 }
 
-// Row 1 (left to right)
-box(70, 40, 520, 250, [["Share a tab", "h"], ["one code per tab (a#1),", ""], ["timer only, no read cap", ""]]);
-box(740, 40, 560, 250, [["Browse normally", "h"], ["every page or view you open", ""], ["is captured as you go", ""], ["(also with the panel closed)", ""]]);
-box(1450, 40, 500, 250, [["Extract (code)", "h"], ["visible text + structure;", ""], ["hidden text never read", ""]]);
-arrow([[600, 165], [728, 165]], BLUE);
-arrow([[1310, 165], [1438, 165]], BLUE);
+// Row 1: who asks, and who answers (left to right)
+box(70, 40, 520, 270, [["Coding agent", "h"], ["OpenCode, Claude Code...", ""], ["/bauth a#1 <question>", ""]]);
+box(740, 40, 560, 270, [["Local MCP server", "h"], ["127.0.0.1 only; checks code + timer", ""], ["pair once, then a saved token", ""], ["App Check, policy, recipe store", ""]]);
+box(1450, 40, 500, 270, [["Background worker", "h"], ["one code per tab, timer only;", ""], ["keeps going with the panel", ""], ["closed; page queue", ""]]);
+arrow([[600, 175], [728, 175]], BLUE);
+arrow([[1310, 175], [1438, 175]], BLUE, { label: ["paired", 1336, 150] });
 
-// Row 2 (right to left)
-box(1450, 440, 500, 270, [["Apply recipe (code)", "h"], ["if this layout has one:", ""], ["drop / redact / handle", ""], ["by column, label, type", ""]]);
-box(760, 440, 540, 270, [["Code protects values", "h"], ["secrets -> {{secret:...}} handles", ""], ["personal data -> {{pii:email_1}}", ""], ["same person, same placeholder", ""]]);
-box(70, 440, 540, 270, [["Gemini Nano (on-device)", "h"], ["judges only what is left:", ""], ["names, injections, secrets;", ""], ["can only add protection", ""]]);
-arrow([[1700, 302], [1702, 360], [1700, 428]], GREEN);
-arrow([[1438, 575], [1312, 575]], ORANGE);
-arrow([[748, 575], [622, 575]], ORANGE);
+// Row 2: what happens to each page, on this device (right to left)
+box(1450, 470, 500, 270, [["Shared tab", "h"], ["watcher sees each page/view;", ""], ["extract visible text and", ""], ["structure (hidden text never)", ""]]);
+box(760, 470, 540, 270, [["Code protects values", "h"], ["recipe: drop / redact by column", ""], ["secrets -> {{secret:...}}", ""], ["personal data -> {{pii:email_1}}", ""]]);
+box(70, 470, 540, 270, [["Gemini Nano (on-device)", "h"], ["judges only what is left;", ""], ["spot-checks recipes;", ""], ["no cloud fallback, ever", ""]]);
+arrow([[1700, 322], [1702, 392], [1700, 458]], GREEN);
+arrow([[1438, 605], [1312, 605]], ORANGE);
+arrow([[748, 605], [622, 605]], ORANGE);
 
-// Agent read (bottom)
-box(640, 940, 700, 330, [["Agent reads /bauth a#1", "h"], ["gets every page of that tab, cleaned,", ""], ["with path, layout and time seen;", ""], ["values named in the question shown as is;", ""], ["secrets never leave the browser", ""]], { stroke: RED, sw: 5, ink: PURPLE });
-arrow([[330, 725], [340, 860], [470, 1060], [628, 1090]], BLUE, { label: ["via the local MCP server", 120, 1215] });
-
-// Cloud lane (layouts only)
-box(1450, 940, 500, 330, [["Gemini (cloud)", "h"], ["gets the layout only:", ""], ["tags, roles, public labels,", ""], ["value types. Never values.", ""], ["Recipe shared via Firestore", ""]], { stroke: PURPLE, sw: 4 });
-arrow([[1590, 722], [1585, 830], [1590, 928]], PURPLE, { label: ["no recipe yet: layout only", 1255, 830] });
-arrow([[1830, 928], [1835, 830], [1830, 722]], PURPLE, { label: ["recipe", 1852, 830] });
+// Row 3: results
+box(70, 940, 560, 330, [["Agent gets the pathway", "h"], ["every page of the tab, cleaned;", ""], ["names you asked about shown;", ""], ["card glows blue (waiting)", ""], ["then green (reading)", ""]], { stroke: RED, sw: 5, ink: PURPLE });
+arrow([[340, 752], [342, 850], [340, 928]], BLUE, { label: ["back via the MCP server", 360, 850] });
+box(760, 940, 540, 330, [["Gemini (cloud)", "h"], ["layout only: tags, roles,", ""], ["public labels, value types.", ""], ["Never values. Writes a recipe,", ""], ["shared through Firestore", ""]], { stroke: PURPLE, sw: 4 });
+arrow([[930, 752], [926, 850], [930, 928]], PURPLE, { label: ["new layout", 780, 850] });
+arrow([[1130, 928], [1134, 850], [1130, 752]], PURPLE, { label: ["recipe", 1150, 850] });
+box(1450, 940, 500, 330, [["Side panel", "h"], ["a view: codes, pages,", ""], ["receipts, secrets, status;", ""], ["Hold to stop ends a code", ""]], { stroke: "#868e96", sw: 3 });
+arrow([[1700, 928], [1702, 840], [1700, 752]], "#868e96", { label: ["shows every page", 1720, 850] });
 
 document.title = "ready";
 </script>

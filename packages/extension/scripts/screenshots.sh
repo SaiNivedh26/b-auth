@@ -16,12 +16,12 @@ shot() { # name query virtual-time-ms height
   echo "images/panel-$1.png"
 }
 
-shot reconnecting "&hold=reconnect"            2500  820
-shot pair         "&pair=1"                    1500  820
-shot access       ""                           3000 1300
-shot waiting      "&read=waiting"              3500  760
-shot reading      "&read=reading"              3500  760
-shot receipt      "&tab=receipt&open=k1"       7000  960
-shot secrets      "&tab=secrets"               3000  760
-shot status       "&tab=status"                3000  800
+shot reconnecting "&hold=reconnect"            2500   820
+shot pair         "&pair=1"                    1500   820
+shot access       ""                           3000  1300
+shot waiting      "&read=waiting"              3500   760
+shot reading      "&read=reading"              3500   760
+shot receipt      "&tab=receipt&open=k1"       7000  1300
+shot secrets      "&tab=secrets"               3000   800
+shot status       "&tab=status"                3000   800
 rm -rf "$TMP"

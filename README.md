@@ -26,7 +26,7 @@ You share a tab in the side panel and get an access code. Pages are processed as
 
 ![How B-Auth works](images/flow.png)
 
-<br>
+Top row: your agent asks the local MCP server (127.0.0.1 only), which forwards the request to the extension's background worker over the paired connection. Middle row, all on your device: each page you open in the shared tab is captured, code replaces known personal data and secrets, and Gemini Nano judges what is left. Bottom row: the agent gets every page of the tab, cleaned (red); the only cloud step is Gemini seeing a page's layout, never its values, to write a recipe (purple); the side panel shows it all (grey). Diagram source: [`docs/diagrams/flow.html`](docs/diagrams/flow.html) (re-render with `docs/diagrams/render.sh`).
 
 ## Hybrid inference: on-device for data, cloud for layout
 
@@ -72,16 +72,48 @@ Rules the design keeps to:
 
 The side panel, captured from the mock preview with sample data (`npm run dev -w packages/extension`, then `sh packages/extension/scripts/screenshots.sh` re-captures them all).
 
-| | |
-|:---:|:---:|
-| **Pair once.** Ask your agent for the 6-digit code; after this the extension reconnects by itself. | **Reconnecting.** The saved pairing is checked on start; the logo trace resolves into the mark once connected. |
-| <img src="images/panel-pair.png" width="320" alt="Pair screen"> | <img src="images/panel-reconnecting.png" width="320" alt="Reconnecting with the saved pairing"> |
-| **Access: sharing and processing.** One code per tab with a timer (`+15 min`). Each page you opened is a row: status (amber = processing on-device, green = ready), coloured layout chip (same colour = same layout), visits, recipe state. The current page is outlined; clicking a page takes you to it. Below: pick a tab, turn the knob to set how long, share. **Hold to stop** ends a code. | **Receipt.** For each page: shared / protected / withheld counts, the recipe applied, exactly what the agent gets (placeholders, not values), and, folded, what Gemini gets (layout only) and the recipe rules. |
-| <img src="images/panel-access.png" width="320" alt="Access screen with a shared tab and its pages"> | <img src="images/panel-receipt.png" width="320" alt="Receipt for one page"> |
-| **Agent reading, waiting (blue).** The agent's read arrived while a page was still being processed; a blue light circles the card until every page is ready. | **Agent reading (green).** The pages are being returned to the agent; a green light circles the card. |
-| <img src="images/panel-waiting.png" width="320" alt="Agent read waiting for pages"> | <img src="images/panel-reading.png" width="320" alt="Agent reading the tab"> |
-| **Secrets.** Secret handles (write one into your project's `.env.local`) and the real values behind each `{{pii:…}}` placeholder, shown only here. | **Status.** Bridge, Gemini Nano, MCP server and recipe policy, plus every layout sent to Gemini. |
-| <img src="images/panel-secrets.png" width="320" alt="Secrets screen"> | <img src="images/panel-status.png" width="320" alt="Status screen"> |
+<table>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <p><b>Pair once.</b> Ask your agent for the 6-digit code; after this the extension reconnects by itself.</p>
+      <img src="images/panel-pair.png" width="320" alt="Pair screen">
+    </td>
+    <td width="50%" valign="top" align="center">
+      <p><b>Reconnecting.</b> The saved pairing is checked on start; the logo trace resolves into the mark once connected.</p>
+      <img src="images/panel-reconnecting.png" width="320" alt="Reconnecting with the saved pairing">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <p><b>Access: sharing and processing.</b> One code per tab with a timer (+15 min). Each page you opened is a row: status (amber = processing on-device, green = ready), coloured layout chip (same colour = same layout), visits, recipe state. Click a page to go to it. Below: pick a tab, turn the knob to set how long, share. <b>Hold to stop</b> ends a code.</p>
+      <img src="images/panel-access.png" width="320" alt="Access screen with a shared tab and its pages">
+    </td>
+    <td width="50%" valign="top" align="center">
+      <p><b>Receipt.</b> For each page: shared / protected / withheld counts, the recipe applied, exactly what the agent gets (placeholders, not values), and, folded, what Gemini gets (layout only) and the recipe rules.</p>
+      <img src="images/panel-receipt.png" width="320" alt="Receipt for one page">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <p><b>Agent reading, waiting (blue).</b> The read arrived while a page was still being processed; a blue light circles the card until every page is ready.</p>
+      <img src="images/panel-waiting.png" width="320" alt="Agent read waiting for pages">
+    </td>
+    <td width="50%" valign="top" align="center">
+      <p><b>Agent reading (green).</b> The pages are being returned to the agent; a green light circles the card.</p>
+      <img src="images/panel-reading.png" width="320" alt="Agent reading the tab">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <p><b>Secrets.</b> Secret handles (write one into your project's <code>.env.local</code>) and the real values behind each <code>{{pii:…}}</code> placeholder, shown only here.</p>
+      <img src="images/panel-secrets.png" width="320" alt="Secrets screen">
+    </td>
+    <td width="50%" valign="top" align="center">
+      <p><b>Status.</b> Bridge, Gemini Nano, MCP server and recipe policy, plus every layout sent to Gemini.</p>
+      <img src="images/panel-status.png" width="320" alt="Status screen">
+    </td>
+  </tr>
+</table>
 
 **Agent read** (earlier version): the agent reads a Vercel deployments page and answers from it. Reads now return every page of the tab, with personal data as `{{pii:…}}` placeholders instead of `[redacted:pii]`.
 
