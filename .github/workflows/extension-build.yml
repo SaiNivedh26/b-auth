@@ -1,0 +1,78 @@
+# Builds the Chrome extension on every push to main and publishes it as b-auth-extension.zip:
+#   - on the rolling "extension-latest" GitHub Release (always the newest build from main), and
+#   - as a workflow artifact on the run.
+# Load it in Chrome: unzip, chrome://extensions -> Developer mode -> Load unpacked -> the unzipped folder.
+#
+# Firebase: src/firebase.config.ts is git-ignored. If the repository secret FIREBASE_CONFIG_TS is set (the full
+# contents of that file: the PUBLIC web config, no service-account key), it is used; otherwise the build uses the
+# example config and cloud recipes stay off in that build.
+name: Build extension
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create/update the release
+
+concurrency:
+  group: extension-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Firebase web config (optional)
+        env:
+          FIREBASE_CONFIG_TS: ${{ secrets.FIREBASE_CONFIG_TS }}
+        run: |
+          if [ -n "$FIREBASE_CONFIG_TS" ]; then
+            printf '%s\n' "$FIREBASE_CONFIG_TS" > packages/extension/src/firebase.config.ts
+            echo "Using firebase.config.ts from the FIREBASE_CONFIG_TS secret"
+          else
+            echo "No FIREBASE_CONFIG_TS secret: building with the example config (cloud recipes off)"
+          fi
+
+      - name: Test
+        run: npm test -w packages/pipeline
+
+      - name: Build
+        run: npm run build -w packages/extension
+
+      - name: Package
+        run: |
+          VERSION=$(node -p "require('./packages/extension/public/manifest.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          (cd packages/extension/dist && zip -qr "$GITHUB_WORKSPACE/b-auth-extension.zip" .)
+          ls -la b-auth-extension.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b-auth-extension-${{ env.VERSION }}-${{ github.sha }}
+          path: b-auth-extension.zip
+
+      - name: Publish to the "extension-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Built from ${GITHUB_SHA::7} on main (manifest version $VERSION). Unzip, then chrome://extensions -> Developer mode -> Load unpacked."
+          git tag -f extension-latest "$GITHUB_SHA"
+          git push -f origin extension-latest
+          if gh release view extension-latest >/dev/null 2>&1; then
+            gh release edit extension-latest --title "B-Auth extension (latest from main)" --notes "$NOTES"
+            gh release upload extension-latest b-auth-extension.zip --clobber
+          else
+            gh release create extension-latest b-auth-extension.zip --title "B-Auth extension (latest from main)" --notes "$NOTES" --prerelease
+          fi
