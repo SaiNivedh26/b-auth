@@ -26,7 +26,7 @@ run() {
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing tool: $1" >&2; exit 1; }; }
 
-if [[ "$APPLY" != "1" ]]; then
+if [[ "$APPLY" != "1" && -z "${READ_ONLY:-}" ]]; then  # read-only scripts set READ_ONLY=1
   echo "DRY RUN (nothing is changed). Re-run with APPLY=1 to execute. Project: $PROJECT, region: $REGION"
 fi
 
