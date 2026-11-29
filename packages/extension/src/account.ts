@@ -3,7 +3,7 @@
  *
  *   chrome.identity (the manifest's oauth2 client) -> Google access token
  *   -> Firebase Auth (web-extension build, works in an MV3 service worker) -> Firebase ID token
- *   -> POST {API}/account  (profile, 20 credits on first sign-in)   POST {API}/account/token (create/rotate MCP token)
+ *   -> POST {API}/account  (profile, 5 credits on first sign-in)   POST {API}/account/token (create/rotate MCP token)
  *
  * The MCP token is returned to the caller once and never stored by the extension.
  */
@@ -35,7 +35,12 @@ function googleAccessToken(interactive: boolean): Promise<string> {
     chrome.identity.getAuthToken({ interactive, scopes: ["openid", "email", "profile"] }, (r: any) => {
       const err = chrome.runtime.lastError;
       const token = typeof r === "string" ? r : r?.token;
-      if (err || !token) reject(new Error(err?.message ?? "Google sign-in was cancelled"));
+      if (err || !token) {
+        const m = String(err?.message ?? "");
+        // Closing the Google window or declining: a clear, retryable message instead of Chrome's raw text.
+        reject(new Error(/did not approve|cancel|closed|not signed in|user interaction/i.test(m) || !m
+          ? "Sign-in was cancelled. You can try again." : m));
+      }
       else resolve(token);
     });
   });
@@ -76,6 +81,8 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const fetchAccount = () => call<AccountView>("/account");
+/** The welcome tips were shown, so this account is no longer treated as new (stored in Firestore). */
+export const markWelcomed = () => call<{ ok: true }>("/account/welcomed");
 export const rotateToken = () => call<AccountView & { token: string }>("/account/token");
 /** The signed-in Firebase user ID (hosted mode), or null. */
 export async function currentUid(): Promise<string | null> { return (await restored()) ? getAuthOnce().currentUser!.uid : null; }

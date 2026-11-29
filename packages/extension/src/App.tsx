@@ -10,6 +10,8 @@ import { StatusScreen } from "./ui/StatusScreen";
 import { LogoTraceLoader } from "./ui/LogoTraceLoader";
 import { SignInScreen } from "./ui/SignInScreen";
 import { ConnectScreen } from "./ui/ConnectScreen";
+import { Confetti } from "./ui/Confetti";
+import { WelcomeToast } from "./ui/WelcomeToast";
 
 type Tab = { id: number; title: string; url: string; host: string; fav?: string };
 function hostOf(u: string) { try { return new URL(u).host; } catch { return ""; } }
@@ -27,6 +29,11 @@ export function App() {
   const [copied, setCopied] = useState("");
   // The trace loader runs while the saved pairing is being checked, and resolves into the logo once connected.
   const [loaderDone, setLoaderDone] = useState(false);
+  // Hosted: confetti once, right after a sign-in started from this panel succeeds (not when the panel reopens).
+  const signingIn = useRef(false);
+  const [celebrate, setCelebrate] = useState(false);
+  // New sign-ups: after the confetti, a pop-up points to the quick-start guide (once; Firestore remembers it).
+  const [welcome, setWelcome] = useState(false);
   const showedLoader = useRef(false);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -54,6 +61,9 @@ export function App() {
   const account = status?.account ?? null;
   // Hosted mode: "connected" means signed in; there is no local server to pair with.
   const paired = hosted ? !!account : !!status?.paired;
+  useEffect(() => {
+    if (hosted && account && signingIn.current) { signingIn.current = false; setCelebrate(true); setNav("access"); }
+  }, [hosted, account, status?.accountBusy, status?.accountError]);
   const checking = !st || (!hosted && !paired && !!status?.pairingSaved);
   if (checking) showedLoader.current = true;
   const showLoader = checking || (!hosted && showedLoader.current && paired && !loaderDone);
@@ -79,7 +89,9 @@ export function App() {
       {status!.live && <div className="toast" role="status">{status!.live}</div>}
       <div className="screen-content">
         {hosted && !account ? (
-          <SignInScreen busy={!!status!.accountBusy} err={status!.accountError ?? ""} onSignIn={P.signIn} />
+          <SignInScreen busy={!!status!.accountBusy} err={status!.accountError ?? ""}
+            onSignIn={() => { signingIn.current = true; P.signIn(); }}
+            onCancel={() => { signingIn.current = false; P.cancelSignIn(); }} />
         ) : !paired ? (
           <PairScreen pairing={pairing} err={status!.pairError} onPairingChange={setPairing} onPair={() => P.pair(pairing.replace(/\D/g, ""))} onCopy={copy} copied={copied} />
         ) : (
@@ -104,6 +116,8 @@ export function App() {
       </div>
       <div className="wave-deco" aria-hidden="true" />
       {paired && <BottomNav hosted={hosted} active={nav} onChange={setNav} />}
+      {celebrate && <Confetti onDone={() => { setCelebrate(false); if (account?.isNew) setWelcome(true); }} />}
+      {welcome && hosted && account && <WelcomeToast onClose={() => { setWelcome(false); P.welcomed(); }} />}
     </div>
   );
 }

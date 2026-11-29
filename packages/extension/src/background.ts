@@ -157,18 +157,36 @@ async function isolate(uid: string | null) {
   await S.clearAll(); await store.clearAll(); // also on first sign-in: nothing from before this account carries over
   if (uid) await chrome.storage.local.set({ [OWNER_KEY]: uid }); else await chrome.storage.local.remove(OWNER_KEY);
 }
+// Each account action gets a generation number. Cancelling (or a newer action) bumps it, so a sign-in window that
+// was closed, or that never answers, can no longer leave the panel stuck on "Signing in…".
+let acctGen = 0;
+const SIGN_IN_TIMEOUT_MS = 120_000;
 async function account(action: () => Promise<unknown>) {
+  const gen = ++acctGen;
+  const current = () => gen === acctGen;
   status.accountBusy = true; status.accountError = ""; push();
   try {
     await action();
+    if (!current()) return;
     const uid = await Acct.currentUid();
     await isolate(uid);
+    if (!current()) return;
     status.account = uid ? await Acct.fetchAccount() : null;
     applyHostedPolicy();
   }
-  catch (e: any) { status.accountError = String(e?.message ?? e); }
-  finally { status.accountBusy = false; push(); lastCodes = ""; lastNano = null; syncHosted(); }
+  catch (e: any) { if (current()) status.accountError = String(e?.message ?? e); }
+  finally { if (current()) { status.accountBusy = false; push(); lastCodes = ""; lastNano = null; syncHosted(); } }
 }
+function cancelAccount() {
+  acctGen++;
+  status.accountBusy = false;
+  status.accountError = "";
+  push();
+}
+const signInWithTimeout = () => Promise.race([
+  Acct.signIn(),
+  new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Sign-in did not finish. Please try again.")), SIGN_IN_TIMEOUT_MS)),
+]);
 
 // Mirror the live codes (host and title only) for bauth_list, and Nano readiness for bauth_status.
 let lastCodes = "";
@@ -241,7 +259,11 @@ chrome.runtime.onConnect.addListener((port) => {
     await ready;
     switch (m?.type) {
       case "pair": await connect(String(m.code)); break;
-      case "signIn": if (HOSTED) await account(Acct.signIn); break;
+      case "signIn": if (HOSTED) void account(signInWithTimeout); break; // not awaited: Cancel must stay responsive
+      case "cancelSignIn": if (HOSTED) cancelAccount(); break;
+      case "welcomed":
+        if (HOSTED && status.account?.isNew) { status.account = { ...status.account, isNew: false }; void Acct.markWelcomed().catch(() => {}); }
+        break;
       case "signOut": if (HOSTED) { await account(Acct.signOut); status.account = null; } break;
       case "rotateToken": {
         if (!HOSTED) break;

@@ -17,4 +17,11 @@ export interface AccountView {
   credits: number;
   hasToken: boolean;
   mcpUrl: string;
+  /** A new sign-up that has not seen the welcome tips yet. */
+  isNew?: boolean;
 }
+
+/** Public pages linked from the panel (both builds). */
+export const NANO_SETUP_URL = "https://bauth-demo.vercel.app/#nano-setup";
+export const GUIDE_URL = "https://bauth-demo.vercel.app/#guide";
+export const CONTACT_URL = "https://optzen.notion.site/bauth-developers-427a0c1bae3a8002a528d79b6182051b";

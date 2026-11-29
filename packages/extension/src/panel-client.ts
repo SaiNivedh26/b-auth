@@ -53,5 +53,7 @@ export const sendLayout = (code: string, key: string) => send({ type: "sendLayou
 export const goto = (code: string, key: string) => send({ type: "goto", code, key });
 export const toEnv = (code: string, handle: string, dir: string) => send({ type: "toEnv", code, handle, dir });
 export const signIn = () => send({ type: "signIn" });
+export const cancelSignIn = () => send({ type: "cancelSignIn" });
+export const welcomed = () => send({ type: "welcomed" });
 export const signOut = () => send({ type: "signOut" });
 export const rotateToken = () => send({ type: "rotateToken" });
