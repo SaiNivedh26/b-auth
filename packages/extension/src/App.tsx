@@ -12,6 +12,7 @@ import { SignInScreen } from "./ui/SignInScreen";
 import { ConnectScreen } from "./ui/ConnectScreen";
 import { Confetti } from "./ui/Confetti";
 import { WelcomeToast } from "./ui/WelcomeToast";
+import { OutOfCreditsToast } from "./ui/OutOfCredits";
 
 type Tab = { id: number; title: string; url: string; host: string; fav?: string };
 function hostOf(u: string) { try { return new URL(u).host; } catch { return ""; } }
@@ -34,6 +35,10 @@ export function App() {
   const [celebrate, setCelebrate] = useState(false);
   // New sign-ups: after the confetti, a pop-up points to the quick-start guide (once; Firestore remembers it).
   const [welcome, setWelcome] = useState(false);
+  // 0 credits: a glass pop-up once per panel opening (and whenever the balance reaches 0); closable.
+  const [oocClosed, setOocClosed] = useState(false);
+  // Every time the balance reaches 0 the pop-up comes back, even if it was closed before.
+  const prevCredits = useRef<number | null>(null);
   const showedLoader = useRef(false);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -62,6 +67,11 @@ export function App() {
   // Hosted mode: "connected" means signed in; there is no local server to pair with.
   const paired = hosted ? !!account : !!status?.paired;
   useEffect(() => {
+    const c = hosted && account ? account.credits : null;
+    if (c === 0 && prevCredits.current !== 0) setOocClosed(false);
+    prevCredits.current = c;
+  }, [hosted, account?.credits]);
+  useEffect(() => {
     if (hosted && account && signingIn.current) { signingIn.current = false; setCelebrate(true); setNav("access"); }
   }, [hosted, account, status?.accountBusy, status?.accountError]);
   const checking = !st || (!hosted && !paired && !!status?.pairingSaved);
@@ -85,7 +95,8 @@ export function App() {
   const { sessions, policy, egress } = st!;
   return (
     <div className="app-shell">
-      <Header paired={paired} reconnecting={false} hostedLabel={hosted ? (account ? `${account.credits} credits` : "Signed out") : undefined} />
+      <Header paired={paired} reconnecting={false} hostedLabel={hosted ? (account ? `${account.credits} credits` : "Signed out") : undefined}
+        outOfCredits={hosted && account?.credits === 0} />
       {status!.live && <div className="toast" role="status">{status!.live}</div>}
       <div className="screen-content">
         {hosted && !account ? (
@@ -117,6 +128,7 @@ export function App() {
       <div className="wave-deco" aria-hidden="true" />
       {paired && <BottomNav hosted={hosted} active={nav} onChange={setNav} />}
       {celebrate && <Confetti onDone={() => { setCelebrate(false); if (account?.isNew) setWelcome(true); }} />}
+      {hosted && account?.credits === 0 && !oocClosed && !welcome && !celebrate && <OutOfCreditsToast onClose={() => setOocClosed(true)} />}
       {welcome && hosted && account && <WelcomeToast onClose={() => { setWelcome(false); P.welcomed(); }} />}
     </div>
   );

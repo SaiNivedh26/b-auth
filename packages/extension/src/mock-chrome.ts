@@ -16,7 +16,7 @@ export function installChromeMock() {
   const params = new URLSearchParams(window.location.search);
   const startUnpaired = params.get("pair") === "1";
   const hosted = params.get("hosted") === "1";
-  const demoAccount = { email: "you@gmail.com", plan: "free", credits: 4, hasToken: params.get("token") === "1", mcpUrl: "https://bauth-api-zy5pdzdw3a-uc.a.run.app/mcp", isNew: params.get("new") === "1" };
+  const demoAccount = { email: "you@gmail.com", plan: "free", credits: params.get("credits") ? Number(params.get("credits")) : 4, hasToken: params.get("token") === "1", mcpUrl: "https://bauth-api-zy5pdzdw3a-uc.a.run.app/mcp", isNew: params.get("new") === "1" };
   const t0 = Date.now();
   const sampleTabs = [
     { id: 11, title: "Dashboard · PayPal × AG Grid", url: "https://dc171pyg4k4gz.cloudfront.net/analytics/dashboard", favIconUrl: "" },
@@ -56,16 +56,50 @@ export function installChromeMock() {
     }],
     egress: [{ at: t0 - 300_000, host: "dc171pyg4k4gz.cloudfront.net", path: "/analytics/dashboard", bytes: 14769, hash: "3fa9c1d2e4", model: "gemini-3.5-flash", ok: true, note: "7 rules in 4.1s" }],
   };
+  // &story=vercel: the shared tab is a Vercel deployments page (the demo film's story). Names are made up.
+  if (params.get("story") === "vercel") {
+    const NL = String.fromCharCode(10);
+    const url = "https://vercel.com/acme/web/deployments";
+    sampleTabs[0] = { id: 11, title: "Deployments – web – Vercel", url, favIconUrl: "" };
+    sampleTabs[3] = { id: 14, title: "Customers – Admin", url: "https://admin.acme.io/customers", favIconUrl: "" };
+    const s0 = state.sessions[0];
+    s0.tab = { tabId: 11, url, title: sampleTabs[0].title, host: "vercel.com" };
+    const receipt = { host: "x", shared: 12, redacted: 4, withheld: 0, handles: 0, steps: [], notes: ["recipe applied (layout 3fa9c1d2e4b5, gemini-3.5-flash): 10 structured line(s) skipped the relevance pass"] };
+    const pv = (i: number, title: string, path: string, fp: string, status: string, recipe: Record<string, unknown>, count: number, ago: number, md: string[]) => ({
+      ...page(i, title, fp, status, recipe, count, ago), url, host: "vercel.com", path,
+      view: ["site: vercel.com", `path: ${path}`, "body", "  main", "    table  label: ⟨label⟩", "      tr  × 6-20", "        td  ⟨text len:S type:name⟩"].join(NL),
+      site: status === "done" ? { host: "x", title, markdown: md.join(NL), receipt } : undefined,
+    });
+    s0.visits = [
+      pv(1, "Deployments", "/:seg/:seg/deployments", "3fa9c1d2e4b5aa", "done", { state: "applied", rules: [{ match: { header: "author" }, action: "redact", kind: "pii.name" }, { match: { tag: "nav" }, action: "drop" }] }, 3, 120_000,
+        ["# Deployments", "demo-v1.2 | Production | Ready | main | Aug 17 | {{pii:name_1}}", "Merge pull request #1 | Production | Ready | main | Aug 17 | {{pii:name_1}}", "demo-v1 | Preview | Ready | main | Aug 15 | {{pii:name_2}}"]),
+      pv(2, "Deployment · demo-v1.2", "/:seg/:seg/:id", "b71e0c4f9a2211", "done", { state: "applied" }, 1, 60_000,
+        ["# demo-v1.2", "Production · Ready · built in 41s", "Committed by {{pii:name_1}} ({{pii:email_1}})"]),
+      pv(3, "Project · web", "/:seg/:seg", "c4d81e2f0a7712", "processing", { state: "off" }, 1, 2_000, []),
+    ];
+    s0.placeholders = [["name_1", "Jane Doe"], ["email_1", "jane@acme.io"], ["name_2", "Omar Haddad"]];
+    s0.handles = ["vercel_token_1"];
+    state.egress = [{ at: t0 - 300_000, host: "vercel.com", path: "/:seg/:seg/deployments", bytes: 9842, hash: "3fa9c1d2e4", model: "gemini-3.5-flash", ok: true, note: "6 rules in 3.8s" }];
+  }
+  // &empty=1: nothing shared yet (the share flow starts here).
+  if (params.get("empty") === "1") state.sessions = [];
+
   const listeners: ((m: unknown) => void)[] = [];
   const push = () => listeners.forEach((f) => f(JSON.parse(JSON.stringify(state))));
   // A short reconnect with the saved pairing, then the Catalogue page finishes processing.
   // ?hold=reconnect keeps the reconnect screen up (for screenshots).
   if (!startUnpaired && params.get("hold") !== "reconnect") setTimeout(() => { state.status.paired = true; state.status.pairingSaved = true; push(); }, 1800);
-  setTimeout(() => { const v = state.sessions[0]?.visits[2]; if (v) Object.assign(v, page(3, "Catalogue", "3fa9c1d2e4b5aa", "done", { state: "applied" }, 1, 0)); push(); }, 6000);
+  setTimeout(() => {
+    const v = state.sessions[0]?.visits[2];
+    if (v) Object.assign(v, params.get("story") === "vercel" ? { status: "done", recipe: { state: "applied" }, lastSeen: Date.now() } : page(3, "Catalogue", "3fa9c1d2e4b5aa", "done", { state: "applied" }, 1, 0));
+    push();
+  }, 6000);
   // A simulated agent read on a#1: waits (blue) for pages, then reads (green). ?read=waiting|reading pins one state.
   const pinned = params.get("read");
   const setReading = (r?: string) => { if (state.sessions[0]) { state.sessions[0].reading = r; push(); } };
   if (pinned === "waiting" || pinned === "reading") setTimeout(() => setReading(pinned), 2200);
+  // &creditCycle=1: credits go 1 -> 0 -> 1 -> 0 every 3 s (to check the out-of-credits pop-up comes back).
+  if (hosted && params.get("creditCycle") === "1") setInterval(() => { const a = state.status.account; if (a) { a.credits = a.credits ? 0 : 1; push(); } }, 3000);
   if (hosted && params.get("token") === "1") setTimeout(() => listeners.forEach((f) => f({ type: "token", token: "bauth_DEMO-token-not-real-shown-once-in-the-panel" })), 900);
   else setInterval(() => { setReading("waiting"); setTimeout(() => setReading("reading"), 4000); setTimeout(() => setReading(undefined), 6500); }, 14_000);
 
