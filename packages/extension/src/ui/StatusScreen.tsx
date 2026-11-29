@@ -1,7 +1,8 @@
 import React from "react";
-import { Activity, Link, Cpu, Server, Cloud, CheckCircle, ShieldCheck } from "lucide-react";
+import { Activity, Link, Cpu, Server, Cloud, CheckCircle, ShieldCheck, ExternalLink } from "lucide-react";
 import { NanoIllustration } from "../assets/NanoIllustration";
 import type { PanelState } from "../panel-client";
+import { NANO_SETUP_URL } from "../hosted";
 
 interface Props {
   status: PanelState["status"];
@@ -39,7 +40,10 @@ export function StatusScreen({ status, policy, egress }: Props) {
           <div className="status-row">
             <Cpu size={20} className="status-row-icon" />
             <span className="status-row-label">Gemini Nano</span>
-            <span className={`status-row-value ${nanoOk ? "status-row-value--ok" : "status-row-value--muted"}`}>{nanoLabel}{status.warm ? ` (${status.warm})` : ""}</span>
+            <span className={`status-row-value ${nanoOk ? "status-row-value--ok" : "status-row-value--muted"}`}>
+              {nanoLabel}{status.warm ? ` (${status.warm})` : ""}
+              {!nanoOk && <> · <a className="inline-link" href={NANO_SETUP_URL} target="_blank" rel="noopener noreferrer">See guide</a></>}
+            </span>
           </div>
           <div className="status-row">
             <Server size={20} className="status-row-icon" />
@@ -68,6 +72,11 @@ export function StatusScreen({ status, policy, egress }: Props) {
             <li className="nano-feature-item"><CheckCircle size={16} /><span>Model {nanoLabel}</span></li>
             <li className="nano-feature-item"><CheckCircle size={16} /><span>No cloud fallback</span></li>
           </ul>
+          {!nanoOk && (
+            <a className="btn-outline nano-guide-btn" href={NANO_SETUP_URL} target="_blank" rel="noopener noreferrer">
+              <ExternalLink size={16} />Set up Gemini Nano
+            </a>
+          )}
         </div>
         <NanoIllustration className="nano-illustration" />
       </div>

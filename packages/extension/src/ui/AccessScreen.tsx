@@ -4,6 +4,7 @@ import { AccessIllustration } from "../assets/AccessIllustration";
 import { DetentKnob } from "./DetentKnob";
 import { HoldToConfirmButton } from "./HoldToConfirm";
 import type { SessionView, VisitStatus, RecipeStatus } from "../sessions";
+import { CONTACT_URL } from "../hosted";
 
 type Tab = { id: number; title: string; url: string; host: string; fav?: string };
 const SENSITIVE = /(bank|paypal|login|accounts\.google|mail\.google|billing)/i;
@@ -183,6 +184,10 @@ export function AccessScreen({ tabs, activeTabId, sessions, paired, nanoReady, n
           </div>
         </div>
       </div>
+
+      <p className="contact-row">
+        Questions or feedback? <a className="inline-link" href={CONTACT_URL} target="_blank" rel="noopener noreferrer">Contact us</a>
+      </p>
     </>
   );
 }
