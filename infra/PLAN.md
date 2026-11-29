@@ -89,7 +89,7 @@ The MCP token is shown once, stored only as a SHA-256 hash, and can be rotated f
 
 ## 5. Credits and rate limits
 
-- Every account gets **20 credits, once** (not monthly). Top-ups are out of scope for v1.
+- Every account gets **5 credits, once** (not monthly). Top-ups are out of scope for v1.
 - **1 credit = 1 cloud Gemini call**, which happens when a page with a new layout (one that has no recipe yet) is
   processed. Re-visits, pages whose layout already has a recipe, and all on-device work (Nano) cost nothing.
   That is the point of the hybrid design: most work runs on the user's local model.
@@ -140,7 +140,7 @@ Expected: $0-3/month for the first ~100 active users, dominated by Gemini calls.
 |---|---|
 | Hosting | Cloud Run, min instances 0, max 3 |
 | Region | us-central1 (Cloud Run, Firestore, Artifact Registry) |
-| Credits | 20 per account, one-time; 1 credit per cloud recipe call; reads free (rate-limited only) |
+| Credits | 5 per account, one-time (was 20 until 2026-11-29); 1 credit per cloud recipe call; reads free (rate-limited only) |
 | Self-hosted vs hosted | Isolated: hosted in `infra/` + a hosted extension build; local mode unchanged |
 | Firebase project | existing `bauth-hybai` |
 | Deploy tool | `gcloud` + `firebase` CLI (in WSL), used through `infra/scripts/*.sh`; every command that creates or changes cloud resources is shown and confirmed before it runs. Console-only steps are in section 10. |
@@ -196,7 +196,7 @@ Phase 2, Accounts
 - [x] T2.1 [CONSOLE] Consent screen (M10), Chrome-extension OAuth client (M12), Firebase Auth Google provider
       (M13), following `infra/CONSOLE_STEPS.md`; you paste the client ID back.
 - [x] T2.2 [code] Extension (hosted build): Google sign-in screen, Firebase Auth session in the background worker.
-- [x] T2.3 [code] `/account`: create profile with 20 credits on first sign-in (transaction, idempotent); create/rotate MCP
+- [x] T2.3 [code] `/account`: create profile with the starting credits (5) on first sign-in (transaction, idempotent); create/rotate MCP
       token (shown once, stored as SHA-256).
 - [x] T2.4 [code] "Connect your agent" screen: MCP URL, token, copy-paste config for OpenCode / Claude Code / Cursor.
 - Done when: a new Gmail account signs in and sees 20 credits and its MCP URL.

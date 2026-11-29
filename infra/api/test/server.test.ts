@@ -44,13 +44,21 @@ it("rejects /account without a valid Google sign-in", async () => {
   expect((await post("/account", "bad-token-" + "y".repeat(24))).status).toBe(401);
 });
 
-it("first sign-in creates the profile with 20 credits, once", async () => {
+it("first sign-in creates the profile with the starting credits, once", async () => {
   const a = await (await post("/account", idt("alice"))).json();
   expect(a).toMatchObject({ email: "alice@gmail.com", credits: START_CREDITS, hasToken: false, plan: "free" });
   expect(a.mcpUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
   store.users.get("alice")!.credits = 7; // spent some
   const again = await (await post("/account", idt("alice"))).json();
   expect(again.credits).toBe(7); // not reset by signing in again
+});
+
+it("marks new sign-ups as new until the welcome tips were shown", async () => {
+  expect((await (await post("/account", idt("dana"))).json()).isNew).toBe(true);
+  expect((await post("/account/welcomed", idt("dana"))).status).toBe(200);
+  expect((await (await post("/account", idt("dana"))).json()).isNew).toBe(false);
+  store.users.get("dana")!.welcomed = undefined; // accounts created before the flag existed are not new
+  expect((await (await post("/account", idt("dana"))).json()).isNew).toBe(false);
 });
 
 it("creates and rotates the MCP token; only the hash is stored and the old one stops working", async () => {

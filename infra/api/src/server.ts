@@ -1,7 +1,7 @@
 /**
  * B-Auth hosted service (Cloud Run, scale to zero).
  *   GET  /health          liveness
- *   POST /account         signed-in extension: profile (created with 20 credits on first sign-in)
+ *   POST /account         signed-in extension: profile (created with 5 credits on first sign-in)
  *   POST /account/token   signed-in extension: create or rotate the MCP token (returned once, stored as SHA-256)
  *   POST /mcp             agents: MCP Streamable HTTP with the user's MCP token (bauth_read, bauth_list, bauth_status)
  *   POST /recipe, /recipe/get, /recipe/stale   signed-in extension: cloud recipes (1 credit per Gemini call), per user
@@ -40,6 +40,7 @@ function baseUrl(req: IncomingMessage) {
 }
 
 const view = (u: User, req: IncomingMessage) => ({
+  isNew: u.welcomed === false, // new sign-up that has not seen the welcome tips (older accounts have no flag)
   email: u.email, plan: u.plan, credits: u.credits, hasToken: !!u.tokenHash, mcpUrl: `${baseUrl(req)}/mcp`,
 });
 
@@ -72,6 +73,7 @@ export function createApp({ store, verify, now = Date.now, readWaitMs, generate 
     "POST /recipe/get": withBody(recipe.get),
     "POST /recipe/stale": withBody(recipe.stale),
     "POST /account": async (req, res) => json(res, 200, view(await signedIn(req), req)),
+    "POST /account/welcomed": async (req, res) => { const u = await signedIn(req); await store.markWelcomed(u.uid); json(res, 200, { ok: true }); },
     "POST /account/token": async (req, res) => {
       const u = await signedIn(req);
       if (u.tokenRotatedAt && now() - u.tokenRotatedAt < ROTATE_EVERY_MS) return json(res, 429, { error: "slow_down" });

@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import type { CaptureResult } from "@bauth/shared";
 
-export const START_CREDITS = 20;
+export const START_CREDITS = 5;
 /** Agent reads are free but limited (infra/PLAN.md section 5). */
 export const READS_PER_DAY = 1000;
 /** How long an agent read waits for the extension; Cloud Run's request timeout is 130 s. */
@@ -39,6 +39,8 @@ export interface User {
   credits: number;
   tokenHash: string | null;
   tokenRotatedAt: number | null;
+  /** false only for accounts that have not seen the welcome tips yet (new sign-ups); missing on older accounts. */
+  welcomed?: boolean;
   disabled: boolean;
   createdAt: number;
 }
@@ -50,6 +52,8 @@ export interface Store {
   rotateToken(uid: string, hash: string, now: number): Promise<void>;
   /** The user a token hash belongs to (Phase 3 uses this for /mcp). */
   userForToken(hash: string): Promise<string | null>;
+  /** The welcome tips were shown: the account is no longer new. */
+  markWelcomed(uid: string): Promise<void>;
 
   // ---- relay (Phase 3) ----
   codes(uid: string): Promise<SharedCode[]>;
@@ -74,7 +78,7 @@ export interface Store {
 }
 
 const fresh = (uid: string, email: string, now: number): User => ({
-  uid, email, plan: "free", credits: START_CREDITS, tokenHash: null, tokenRotatedAt: null, disabled: false, createdAt: now,
+  uid, email, plan: "free", credits: START_CREDITS, tokenHash: null, tokenRotatedAt: null, disabled: false, createdAt: now, welcomed: false,
 });
 
 type Answer = (req: { code: string; purpose: string }) => Promise<CaptureResult | null>;
@@ -143,6 +147,7 @@ export function memoryStore(): Store & {
       u.tokenRotatedAt = now;
     },
     async userForToken(hash: string) { return tokens.get(hash) ?? null; },
+    async markWelcomed(uid: string) { const u = users.get(uid); if (u) u.welcomed = true; },
   };
   return self;
 }
@@ -179,6 +184,7 @@ export async function firestoreStore(): Promise<Store> {
         tx.update(userRef(uid), { tokenHash: hash, tokenRotatedAt: now, updatedAt: FieldValue.serverTimestamp() });
       });
     },
+    async markWelcomed(uid) { await userRef(uid).update({ welcomed: true }).catch(() => {}); },
     async userForToken(hash) {
       const snap = await tokenRef(hash).get();
       return snap.exists ? (snap.get("uid") as string) : null;
