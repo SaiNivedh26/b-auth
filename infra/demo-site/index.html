@@ -217,6 +217,57 @@
   .ghlink svg { width: 16px; height: 16px; }
   .team-note { text-align: center; color: var(--ink-3); font-size: 14.5px; margin: 22px 0 0; }
 
+  /* Watch Promo button: a warm fill sweeps in from the left on hover, the play icon slides along */
+  .promo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-top: 22px; }
+  .promo-btn {
+    position: relative; overflow: hidden; isolation: isolate; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px 12px 12px;
+    font: 700 16px "Plus Jakarta Sans", sans-serif; color: var(--ink);
+    background: #fff; border: 1px solid #EBCDB4; border-radius: 999px; box-shadow: var(--shadow);
+    transition: color .45s ease, border-color .45s ease, box-shadow .3s ease, transform .2s ease;
+  }
+  .promo-btn::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: linear-gradient(90deg, #EC8240, #D2601E 70%, #B8471A);
+    transform: scaleX(0); transform-origin: left center; transition: transform .55s cubic-bezier(.65, 0, .35, 1);
+  }
+  .promo-btn::after { /* a light streak that travels left to right */
+    content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; z-index: -1;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); opacity: 0;
+  }
+  .promo-btn:hover, .promo-btn:focus-visible { color: #fff; border-color: transparent; box-shadow: 0 12px 28px rgba(210,96,30,.35); }
+  .promo-btn:hover::before, .promo-btn:focus-visible::before { transform: scaleX(1); }
+  .promo-btn:hover::after, .promo-btn:focus-visible::after { animation: promo-streak .9s .25s ease forwards; }
+  .promo-btn:active { transform: scale(.98); }
+  .promo-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+  @keyframes promo-streak { from { left: -40%; opacity: 1; } to { left: 120%; opacity: 1; } }
+  .promo-play { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: linear-gradient(180deg, #EC8240, #D2601E); color: #fff; transition: transform .55s cubic-bezier(.65, 0, .35, 1), background .45s ease; }
+  .promo-play svg { width: 16px; height: 16px; margin-left: 2px; }
+  .promo-btn:hover .promo-play, .promo-btn:focus-visible .promo-play { background: rgba(255,255,255,.22); transform: translateX(4px); }
+  .promo-arrow { width: 18px; height: 18px; opacity: .55; transition: transform .45s ease, opacity .45s ease; }
+  .promo-btn:hover .promo-arrow, .promo-btn:focus-visible .promo-arrow { transform: translateX(5px); opacity: 1; }
+  .promo-meta { font-size: 14px; color: var(--ink-3); }
+
+  /* Video dialog (after Magic UI's Hero Video Dialog): dim + blur the page, scale the video box in */
+  .vdialog { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px;
+    background: rgba(18, 10, 5, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    opacity: 0; transition: opacity .3s ease; }
+  .vdialog[hidden] { display: none; }
+  .vdialog.open { opacity: 1; }
+  .vbox { position: relative; width: min(1040px, 100%); aspect-ratio: 16 / 9; max-height: calc(100vh - 96px);
+    border-radius: 18px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 40px 100px rgba(0,0,0,.55), 0 0 0 6px rgba(255,255,255,.04);
+    transform: scale(.86) translateY(24px); opacity: 0; transition: transform .45s cubic-bezier(.2, .9, .25, 1.05), opacity .35s ease; }
+  .vdialog.open .vbox { transform: none; opacity: 1; }
+  .vbox video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .vclose { position: absolute; top: -52px; right: 0; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.12); color: #fff; display: grid; place-items: center; cursor: pointer; transition: background .2s ease, transform .2s ease; }
+  .vclose:hover { background: rgba(255,255,255,.24); transform: rotate(90deg); }
+  .vclose svg { width: 18px; height: 18px; }
+  .vwrap { position: relative; width: min(1040px, 100%); }
+  @media (prefers-reduced-motion: reduce) { .vdialog, .vbox, .promo-btn::before, .promo-play, .promo-arrow { transition: none !important; } .promo-btn::after { display: none; } }
+
   @media (max-width: 900px) {
     .hero { grid-template-columns: 1fr; padding-top: 44px; gap: 36px; }
     .hero-art { width: min(320px, 86%); }
@@ -248,6 +299,9 @@
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
+<!-- Vercel Web Analytics (page views, no cookies). Plain-HTML form of @vercel/analytics. -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 
@@ -301,15 +355,23 @@
         <div class="card"><b>A Google account</b><span>Used only to sign in and to give you a personal agent link</span></div>
         <div class="card"><b>An MCP-capable agent</b><span>Claude Code, OpenCode, Cursor or any client with remote MCP</span></div>
       </div>
+      <div class="promo-row">
+        <button class="promo-btn" type="button" data-video-open aria-haspopup="dialog">
+          <span class="promo-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z"/></svg></span>
+          Watch Promo
+          <svg class="promo-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <span class="promo-meta">2 min · see B-Auth in action before you install</span>
+      </div>
     </div>
 
     <div class="section">
       <h2>Install in a few minutes</h2>
       <p class="sub">Chrome loads the demo as an unpacked extension. Keep the folder where it is afterwards; Chrome runs it from there.</p>
       <ol class="steps">
-        <li><div><h3>Download and unzip</h3><p>Download <a href="https://bauth-demo.web.app/bauth-demo.zip">bauth-demo.zip</a> and extract it. You get a folder named <code>bauth-demo</code> with a <code>manifest.json</code> inside.</p></div></li>
+        <li><div><h3>Download and unzip</h3><p>Download <a href="https://bauth-demo.web.app/bauth-demo.zip">bauth-demo.zip</a> and extract it into a folder, for example <code>bauth-demo</code>. The extension files, including <code>manifest.json</code>, sit directly inside it.</p></div></li>
         <li><div><h3>Turn on Developer mode</h3><p>Open <code>chrome://extensions</code> in a new tab and switch on <b>Developer mode</b> in the top-right corner.</p></div></li>
-        <li><div><h3>Load the folder</h3><p>Click <b>Load unpacked</b> and select the <code>bauth-demo</code> folder. B-Auth appears in your extension list.</p><p class="hint">Load the folder exactly as downloaded: Google sign-in is tied to this build's extension ID.</p></div></li>
+        <li><div><h3>Load the folder</h3><p>Click <b>Load unpacked</b> and select that folder (the one with <code>manifest.json</code>). B-Auth appears in your extension list.</p><p class="hint">Load the folder exactly as downloaded: Google sign-in is tied to this build's extension ID.</p></div></li>
         <li><div><h3>Open the side panel</h3><p>Pin B-Auth from the puzzle-piece menu in the toolbar, then click its icon. The side panel opens on the right and stays open while you browse.</p></div></li>
         <li><div><h3>Set up Gemini Nano</h3><p>B-Auth cleans every page with Chrome's on-device model. If it is not ready yet, follow <a href="#nano-setup">Set up Gemini Nano</a> below; the Status tab in B-Auth links here too.</p></div></li>
         <li><div><h3>Sign in with Google</h3><p>Click <b>Sign in with Google</b> and choose your account. New accounts start with <b>5 cloud credits</b>.</p></div></li>
@@ -358,7 +420,7 @@
       <p class="sub">Short answers to what usually comes up during setup.</p>
       <details class="faq"><summary>What does my agent actually receive?</summary><p>Only the cleaned text of pages you visited in a shared tab, while its code is active. Names, emails and phone numbers become placeholders such as <code>{{pii:email_1}}</code>; passwords, keys and tokens are withheld. The Receipt tab shows exactly what was sent.</p></details>
       <details class="faq"><summary>What are cloud credits used for?</summary><p>When B-Auth sees a page layout for the first time, it can ask Gemini in the cloud to build a "recipe" for that layout, using the layout only, never the values. That costs 1 credit. Revisits and pages with a known layout are free, and so are agent reads. At 0 credits everything keeps working on-device.</p></details>
-      <details class="faq"><summary>Sign-in fails or closes immediately.</summary><p>Make sure you loaded the downloaded <code>bauth-demo</code> folder without changes, and that third-party sign-in is not blocked for Chrome. Then open the side panel and try again.</p></details>
+      <details class="faq"><summary>Sign-in fails or closes immediately.</summary><p>Make sure you loaded the extracted folder without changes, and that third-party sign-in is not blocked for Chrome. Then open the side panel and try again.</p></details>
       <details class="faq"><summary>My agent says B-Auth is offline.</summary><p>The agent reaches your browser through B-Auth, so Chrome has to be open with the extension signed in. Open the side panel once; the agent's <code>bauth_status</code> tool reports <code>online=True</code> within a few seconds.</p></details>
       <details class="faq"><summary>How do I update or remove the demo?</summary><p>To update, download the zip again, replace the folder and click the reload icon on B-Auth in <code>chrome://extensions</code>. To remove, click <b>Remove</b> there; signing out in the Connect tab clears everything B-Auth stored in your browser.</p></details>
     </div>
@@ -549,6 +611,16 @@
 </section>
 </main>
 
+<div class="vdialog" id="promo" role="dialog" aria-modal="true" aria-label="B-Auth promo video" hidden>
+  <div class="vwrap">
+    <button class="vclose" type="button" data-video-close aria-label="Close video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="vbox">
+      <!-- src is set when the dialog opens, so the video is only downloaded by people who watch it -->
+      <video controls playsinline preload="none" poster="https://bauth-demo.vercel.app/media/bauth-promo-poster.jpg" data-src="https://bauth-demo.vercel.app/media/bauth-promo.mp4"></video>
+    </div>
+  </div>
+</div>
+
 <footer>
   <div class="wrap">
     <img src="img/logo.png" alt="B-Auth">
@@ -557,6 +629,32 @@
 </footer>
 
 <script>
+  // ---------- promo video dialog ----------
+  (() => {
+    const dlg = document.getElementById("promo"), video = dlg.querySelector("video");
+    let opener = null;
+    const open = (e) => {
+      opener = e.currentTarget;
+      if (!video.src) video.src = video.dataset.src;
+      dlg.hidden = false;
+      document.body.style.overflow = "hidden";
+      requestAnimationFrame(() => requestAnimationFrame(() => dlg.classList.add("open")));
+      video.play().catch(() => {}); // browsers may block autoplay with sound; the controls still work
+      dlg.querySelector("[data-video-close]").focus();
+    };
+    const close = () => {
+      if (dlg.hidden) return;
+      video.pause();
+      dlg.classList.remove("open");
+      document.body.style.overflow = "";
+      setTimeout(() => { dlg.hidden = true; opener?.focus(); }, 300);
+    };
+    document.querySelectorAll("[data-video-open]").forEach((b) => b.addEventListener("click", open));
+    dlg.querySelector("[data-video-close]").addEventListener("click", close);
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); }); // click on the dimmed backdrop
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  })();
+
   // ---------- two-tab switcher (hash-based, so links and the back button work) ----------
   const tabs = { "get-started": document.getElementById("tab-start"), guide: document.getElementById("tab-guide"), team: document.getElementById("tab-team") };
   const order = Object.keys(tabs);

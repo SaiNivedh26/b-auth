@@ -15,7 +15,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.egg-info/
-
+docs/video/
 # generated test helpers
 apps/demo-dashboard/public/extractor.*.js
 
@@ -42,3 +42,4 @@ infra/api/dist/
 infra/demo-download/public/
 .firebase/
 .vercel/
+infra/demo-site/media/
