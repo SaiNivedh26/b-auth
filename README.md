@@ -125,7 +125,7 @@ The side panel, captured from the mock preview with sample data (`npm run dev -w
 
 ## Hosted demo (no local server)
 
-A hosted build signs in with Google instead of pairing with a local server; your agent connects to a personal MCP URL over HTTPS. Pages are still cleaned on your device by Gemini Nano. Cloud recipes are built server-side through Firebase AI Logic, 1 credit per new layout (20 per account).
+A hosted build signs in with Google instead of pairing with a local server; your agent connects to a personal MCP URL over HTTPS. Pages are still cleaned on your device by Gemini Nano. Cloud recipes are built server-side through Firebase AI Logic, 1 credit per new layout (5 per account).
 
 - **Install guide and walkthrough:** [bauth-demo.vercel.app](https://bauth-demo.vercel.app)
 - **Download the demo build:** [bauth-demo.web.app](https://bauth-demo.web.app) (`bauth-demo.zip`, load it unpacked in `chrome://extensions`)
@@ -134,7 +134,7 @@ A hosted build signs in with Google instead of pairing with a local server; your
 <table>
   <tr>
     <td width="50%" valign="top" align="center">
-      <p><b>Sign in.</b> One Google sign-in replaces pairing; new accounts start with 20 cloud credits.</p>
+      <p><b>Sign in.</b> One Google sign-in replaces pairing; new accounts start with 5 cloud credits.</p>
       <img src="images/panel-hosted-signin.png" width="320" alt="Hosted build: Sign in with Google">
     </td>
     <td width="50%" valign="top" align="center">
