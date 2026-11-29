@@ -180,6 +180,43 @@
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
   footer img { height: 22px; opacity: .85; }
 
+  /* Gemini Nano setup */
+  .nano { counter-reset: n; display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+  .nano > li { counter-increment: n; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; display: grid; grid-template-columns: 44px 1fr; gap: 16px; }
+  .nano > li::before { content: counter(n); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; color: var(--brand-2); background: var(--brand-soft); }
+  .nano h3 { margin: 2px 0 6px; font-size: 17px; }
+  .nano p { margin: 0 0 4px; color: var(--ink-2); font-size: 15px; }
+  .nano .shotwide { margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid #2b2b2b; background: #1f1f1f; box-shadow: 0 10px 26px rgba(20,10,5,.18); }
+  .nano .shotwide img { display: block; width: 100%; height: auto; }
+  .url { font-family: "JetBrains Mono", monospace; font-size: .86em; background: #fff; border: 1px solid var(--line); padding: .12em .5em; border-radius: 7px; color: var(--ink); white-space: nowrap; }
+  .copyurl { all: unset; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--brand-2); margin-left: 6px; }
+  .copyurl:hover { text-decoration: underline; }
+  .done-note { display: flex; gap: 12px; align-items: flex-start; background: var(--ok-soft); border: 1px solid #BFE5CD; color: #145C33; border-radius: 14px; padding: 14px 18px; font-size: 15px; margin-top: 18px; }
+  .done-note svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+
+  /* Team */
+  .team-hero { padding: 64px 0 8px; text-align: center; }
+  .team-hero .lede { margin: 0 auto; }
+  .team { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; max-width: 880px; margin: 40px auto 8px; background: #fff; border: 1px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); }
+  .member { position: relative; padding: 30px 30px 26px; display: flex; flex-direction: column; gap: 14px; }
+  .member + .member { border-left: 1px solid var(--line); }
+  .member .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .avatar { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 0 0 5px var(--line), 0 10px 24px rgba(120,60,20,.16); }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05); transition: filter .35s ease; }
+  .member:hover .avatar img { filter: none; }
+  .role-tag { font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; border: 1px solid; }
+  .role-tag.eng { color: #8A3A0E; background: var(--brand-soft); border-color: #F2C8A6; }
+  .role-tag.design { color: #1F3B7A; background: var(--blue-soft); border-color: #CFDDFB; }
+  .member h3 { margin: 6px 0 0; font-size: 21px; letter-spacing: -.01em; }
+  .member .what { color: var(--ink-2); font-size: 15px; margin: 2px 0 0; }
+  .member .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .loc { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-3); }
+  .loc svg { width: 16px; height: 16px; }
+  .ghlink { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); }
+  .ghlink:hover { border-color: #E8C9AE; background: var(--bg); }
+  .ghlink svg { width: 16px; height: 16px; }
+  .team-note { text-align: center; color: var(--ink-3); font-size: 14.5px; margin: 22px 0 0; }
+
   @media (max-width: 900px) {
     .hero { grid-template-columns: 1fr; padding-top: 44px; gap: 36px; }
     .hero-art { width: min(320px, 86%); }
@@ -190,6 +227,9 @@
     .feature.flip .shot { order: 0; }
     .feature .shot { max-width: 340px; width: 100%; margin: 0 auto; }
     .bar .tag, .gh span { display: none; }
+    .team { grid-template-columns: 1fr; }
+    .member + .member { border-left: 0; border-top: 1px solid var(--line); }
+    .nano > li { grid-template-columns: 1fr; }
   }
   @media (max-width: 520px) {
     .wrap { padding: 0 16px; }
@@ -218,6 +258,7 @@
     <nav class="tabs" role="tablist" aria-label="Page">
       <button role="tab" id="tab-start" aria-controls="get-started" aria-selected="true">Get Started</button>
       <button role="tab" id="tab-guide" aria-controls="guide" aria-selected="false" tabindex="-1">Demo</button>
+      <button role="tab" id="tab-team" aria-controls="team" aria-selected="false" tabindex="-1">Team</button>
     </nav>
     <a class="gh" href="https://github.com/SaiNivedh26/b-auth" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
@@ -242,7 +283,7 @@
           </a>
           <a class="btn btn-ghost" href="#guide" data-goto="guide">See the demo guide</a>
         </div>
-        <p class="meta"><b>v0.1.0</b> · 914 KB · Chrome 138 or later on desktop · Free, 20 cloud credits per account</p>
+        <p class="meta"><b>v0.1.0</b> · 914 KB · Chrome 138 or later on desktop · Free, 5 cloud credits per account</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="phone"><img src="img/panel-access.png" alt=""></div>
@@ -256,29 +297,59 @@
       <p class="sub">The demo runs entirely from the downloaded folder. Nothing to install on your computer besides the extension.</p>
       <div class="req">
         <div class="card"><b>Google Chrome 138+</b><span>Desktop: Windows, macOS, Linux or ChromeOS</span></div>
-        <div class="card"><b>Gemini Nano</b><span>Chrome's built-in on-device model; B-Auth's Status tab shows when it is ready</span></div>
+        <div class="card"><b>Gemini Nano</b><span>Chrome's built-in on-device model. <a href="#nano-setup">Set it up</a> in five steps.</span></div>
         <div class="card"><b>A Google account</b><span>Used only to sign in and to give you a personal agent link</span></div>
         <div class="card"><b>An MCP-capable agent</b><span>Claude Code, OpenCode, Cursor or any client with remote MCP</span></div>
       </div>
     </div>
 
     <div class="section">
-      <h2>Install in two minutes</h2>
+      <h2>Install in a few minutes</h2>
       <p class="sub">Chrome loads the demo as an unpacked extension. Keep the folder where it is afterwards; Chrome runs it from there.</p>
       <ol class="steps">
         <li><div><h3>Download and unzip</h3><p>Download <a href="https://bauth-demo.web.app/bauth-demo.zip">bauth-demo.zip</a> and extract it. You get a folder named <code>bauth-demo</code> with a <code>manifest.json</code> inside.</p></div></li>
         <li><div><h3>Turn on Developer mode</h3><p>Open <code>chrome://extensions</code> in a new tab and switch on <b>Developer mode</b> in the top-right corner.</p></div></li>
         <li><div><h3>Load the folder</h3><p>Click <b>Load unpacked</b> and select the <code>bauth-demo</code> folder. B-Auth appears in your extension list.</p><p class="hint">Load the folder exactly as downloaded: Google sign-in is tied to this build's extension ID.</p></div></li>
         <li><div><h3>Open the side panel</h3><p>Pin B-Auth from the puzzle-piece menu in the toolbar, then click its icon. The side panel opens on the right and stays open while you browse.</p></div></li>
-        <li><div><h3>Sign in with Google</h3><p>Click <b>Sign in with Google</b> and choose your account. New accounts start with <b>20 cloud credits</b>.</p></div></li>
+        <li><div><h3>Set up Gemini Nano</h3><p>B-Auth cleans every page with Chrome's on-device model. If it is not ready yet, follow <a href="#nano-setup">Set up Gemini Nano</a> below; the Status tab in B-Auth links here too.</p></div></li>
+        <li><div><h3>Sign in with Google</h3><p>Click <b>Sign in with Google</b> and choose your account. New accounts start with <b>5 cloud credits</b>.</p></div></li>
         <li><div><h3>Connect your agent</h3><p>In the <b>Connect</b> tab, create a token and paste the ready-made config into your agent. The <a href="#guide" data-goto="guide">demo guide</a> walks through it.</p></div></li>
       </ol>
     </div>
 
-    <div class="section">
-      <div class="callout">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-        <div><b>Gemini Nano not ready yet?</b> Chrome downloads the on-device model the first time it is needed, which can take a few minutes. B-Auth's <b>Status</b> tab shows "Ready" once it is available, and <code>chrome://on-device-internals</code> shows the download in detail. Your device needs enough free disk space and memory for the model.</div>
+    <div class="section" id="nano-setup">
+      <h2>Set up Gemini Nano</h2>
+      <p class="sub">B-Auth runs Chrome's built-in model on your device. These five steps switch it on and download it; you only do this once per Chrome profile.</p>
+      <ol class="nano">
+        <li><div>
+          <h3>Turn on On-device AI</h3>
+          <p>Open <span class="url">chrome://settings/ai</span> <button class="copyurl" type="button" data-copy="chrome://settings/ai">Copy</button> (Settings &rsaquo; <b>AI in Chrome</b>) and make sure <b>On-device AI</b> is switched on.</p>
+          <div class="shotwide"><img src="img/nano-1.png" alt="Chrome Settings, AI in Chrome: the On-device AI switch is on"></div>
+        </div></li>
+        <li><div>
+          <h3>Enable the Prompt API</h3>
+          <p>Open <span class="url">chrome://flags</span> <button class="copyurl" type="button" data-copy="chrome://flags/#prompt-api">Copy</button>, search for <b>Prompt API</b>, set it to <b>Enabled</b>, then click <b>Relaunch</b>.</p>
+          <div class="shotwide"><img src="img/nano-2.png" alt="chrome://flags with the Prompt API flag set to Enabled"></div>
+        </div></li>
+        <li><div>
+          <h3>Open On-Device Internals</h3>
+          <p>Go to <span class="url">chrome://on-device-internals</span> <button class="copyurl" type="button" data-copy="chrome://on-device-internals">Copy</button>. The first time, Chrome asks you to enable internal debugging pages: follow its prompt and reopen the page.</p>
+          <div class="shotwide"><img src="img/nano-3.png" alt="On-Device Internals with the Tools, Event Logs and Broker State tabs"></div>
+        </div></li>
+        <li><div>
+          <h3>Request the Prompt API model</h3>
+          <p>Open the <b>Broker State</b> tab, scroll to <b>Use Cases</b> and tick <b>prompt_api</b>. Chrome starts downloading the model.</p>
+          <div class="shotwide"><img src="img/nano-5.png" alt="Broker State, Use Cases: prompt_api is ticked and shows Available"></div>
+        </div></li>
+        <li><div>
+          <h3>Watch the download</h3>
+          <p>In the same <b>Broker State</b> tab, <b>Assets</b> shows the model download. It is ready when <b>nano_v3_gpu_component</b> reads <b>Ready</b> (about 4 GB).</p>
+          <div class="shotwide"><img src="img/nano-4.png" alt="Broker State, Assets: nano_v3_gpu_component is Ready, 4.0 GB of 4.0 GB"></div>
+        </div></li>
+      </ol>
+      <div class="done-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        <div>Done. Reopen the B-Auth side panel: the <b>Status</b> tab shows <b>Gemini Nano · Ready</b> and the <b>Share tab</b> button becomes available. Chrome only offers the model on devices with enough free disk space and memory.</div>
       </div>
     </div>
 
@@ -319,7 +390,7 @@
         <h2>Sign in with Google</h2>
         <p>Open the side panel and choose your Google account. Signing in creates your B-Auth account and gives you a personal link for your agent. Nothing else from your Google account is used.</p>
         <ul class="points">
-          <li><span><b>20 cloud credits</b> to start, shown in the header pill.</span></li>
+          <li><span><b>5 cloud credits</b> to start, shown in the header pill.</span></li>
           <li><span><b>Account-scoped data</b>: signing out, or signing in as someone else, clears everything B-Auth stored in this browser.</span></li>
         </ul>
       </div>
@@ -406,7 +477,7 @@
     </article>
 
     <article class="feature" id="g-status">
-      <div class="shot"><div class="phone"><img src="img/panel-status.png" alt="Status tab: account, Gemini Nano ready, MCP server connected, cloud recipes on with 17 credits left"></div></div>
+      <div class="shot"><div class="phone"><img src="img/panel-status.png" alt="Status tab: account, Gemini Nano ready, MCP server connected, cloud recipes on with credits left"></div></div>
       <div>
         <span class="step-no">STEP 07</span>
         <h2>Status and credits</h2>
@@ -429,9 +500,51 @@
     </div>
 
     <div class="next">
-      <div><h3>Ready to try it?</h3><p>Download the demo build and follow the six install steps.</p></div>
+      <div><h3>Ready to try it?</h3><p>Download the demo build and follow the install steps.</p></div>
       <a class="btn btn-primary" href="#get-started" data-goto="get-started">Get Started →</a>
     </div>
+  </div>
+</section>
+
+<!-- ============================== TEAM ============================== -->
+<section role="tabpanel" id="team" aria-labelledby="tab-team" hidden>
+  <div class="wrap">
+    <div class="team-hero">
+      <span class="eyebrow"><span class="dot"></span>Team</span>
+      <h1>The people <em>behind B-Auth</em></h1>
+      <p class="lede">Two builders who wanted coding agents to see real internal tools without ever handing them real customer data.</p>
+    </div>
+    <div class="team">
+      <article class="member">
+        <div class="top">
+          <div class="avatar"><img src="img/team/sai-nivedh.jpg" alt="Sai Nivedh"></div>
+          <span class="role-tag eng">Engineering</span>
+        </div>
+        <div>
+          <h3>Sai Nivedh</h3>
+          <p class="what">Developer · engineering</p>
+        </div>
+        <div class="foot">
+          <span class="loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>India</span>
+          <a class="ghlink" href="https://github.com/SaiNivedh26" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>SaiNivedh26</a>
+        </div>
+      </article>
+      <article class="member">
+        <div class="top">
+          <div class="avatar"><img src="img/team/sh-nihil-mukkesh.jpg" alt="SH Nihil Mukkesh"></div>
+          <span class="role-tag design">Design</span>
+        </div>
+        <div>
+          <h3>SH Nihil Mukkesh</h3>
+          <p class="what">Developer · design</p>
+        </div>
+        <div class="foot">
+          <span class="loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>India</span>
+          <a class="ghlink" href="https://github.com/SH-Nihil-Mukkesh-25" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>SH-Nihil-Mukkesh-25</a>
+        </div>
+      </article>
+    </div>
+    <p class="team-note">Questions, ideas or feedback? <a href="https://optzen.notion.site/bauth-developers-427a0c1bae3a8002a528d79b6182051b" target="_blank" rel="noopener">Contact us</a>.</p>
   </div>
 </section>
 </main>
@@ -445,11 +558,14 @@
 
 <script>
   // ---------- two-tab switcher (hash-based, so links and the back button work) ----------
-  const tabs = { "get-started": document.getElementById("tab-start"), guide: document.getElementById("tab-guide") };
+  const tabs = { "get-started": document.getElementById("tab-start"), guide: document.getElementById("tab-guide"), team: document.getElementById("tab-team") };
+  const order = Object.keys(tabs);
   const sectionFor = (hash) => {
-    const id = (hash || "").replace("#", "");
-    if (id === "guide" || id.startsWith("g-")) return "guide";
-    return "get-started";
+    const id = decodeURIComponent((hash || "").replace("#", ""));
+    if (tabs[id]) return id;
+    const el = id && document.getElementById(id);
+    const panel = el && el.closest('section[role="tabpanel"]');
+    return panel ? panel.id : "get-started";
   };
   function show(name, focus) {
     for (const [id, btn] of Object.entries(tabs)) {
@@ -464,19 +580,25 @@
   function route() {
     const name = sectionFor(location.hash);
     show(name);
-    const target = location.hash.startsWith("#g-") ? document.querySelector(location.hash) : null;
+    const id = decodeURIComponent(location.hash.replace("#", ""));
+    const target = id && !tabs[id] ? document.getElementById(id) : null;
     // Scroll after the browser's own hash jump and after the panel is laid out (it was hidden until now).
     const go = () => target ? window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 76, behavior: "instant" }) : window.scrollTo({ top: 0, behavior: "instant" });
     requestAnimationFrame(() => requestAnimationFrame(go));
     setTimeout(go, 120);
   }
-  tabs["get-started"].addEventListener("click", () => { location.hash = "get-started"; });
-  tabs.guide.addEventListener("click", () => { location.hash = "guide"; });
+  for (const [id, btn] of Object.entries(tabs)) btn.addEventListener("click", () => { location.hash = id; });
   document.querySelector(".tabs").addEventListener("keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const next = sectionFor(location.hash) === "guide" ? "get-started" : "guide";
+    const i = order.indexOf(sectionFor(location.hash));
+    const next = order[(i + (e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length];
     location.hash = next; show(next, true);
   });
+  // chrome:// pages cannot be opened from a web page, so their addresses are copied instead.
+  document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch { b.textContent = "Copy it manually"; }
+    setTimeout(() => (b.textContent = "Copy"), 1400);
+  }));
   document.querySelectorAll("[data-goto]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); location.hash = a.dataset.goto; }));
   window.addEventListener("hashchange", route);
   route();
