@@ -221,6 +221,16 @@ describe("C2 receipt", () => {
     expect(res.site.markdown).not.toMatch(/Home \| Settings/);
     expect(res.site.markdown).toMatch(/\[untrusted\] /);
   });
+  test("a recipe that drops the whole page is not applied: marked stale, full on-device path, page content kept", async () => {
+    const p = customersPage(rng(23), 6);
+    const dropAll: RecipeBody = { fields: [], regions: [{ match: { tag: "body" }, action: "drop" }] };
+    const res = await read(p, dropAll);
+    expect(res.stale).toHaveLength(1);
+    expect(res.stale[0]).toMatch(/^recipe would drop \d+ of \d+ line\(s\)/);
+    expect(res.site.receipt.notes[0]).toMatch(/^recipe stale \(recipe would drop/);
+    expect(res.site.receipt.notes.join(" ")).not.toMatch(/recipe applied/);
+    expect(res.site.markdown).toMatch(/Plan/); // the page reached the agent through the on-device path
+  });
   test("recipe not available: the plain path runs and the receipt says why", async () => {
     const p = customersPage(rng(22), 4);
     const handles = new Map<string, string>();

@@ -73,7 +73,7 @@ async function judgeAll(d: Deps, segs: Segment[], purpose: string, labels: Map<n
   }
 }
 
-interface TabOut { text: CleanedText; handles: Map<string, string>; receipt: Omit<Receipt, "host">; stale?: string }
+interface TabOut { text: CleanedText; handles: Map<string, string>; receipt: Omit<Receipt, "host">; stale?: string; unfit?: boolean }
 
 /** The full on-device path: Nano judges (a budgeted selection of) every line; code enforces. */
 async function nanoPath(segs: Segment[], host: string, purpose: string, perTab: number, d: Deps, L: (m: string) => void, pz: Pseudonymizer): Promise<TabOut> {
@@ -107,6 +107,12 @@ async function recipePath(
   const ctxs = nodeContexts(tree, { site: look.site, extraVocab: look.extraVocab });
   const a = applyRecipe(lines, parts, ctxs, look.recipe, host, pz);
   const kept = a.lines.filter((l) => l.cls !== "dropped");
+  // A recipe that removes (nearly) the whole page does not fit it: applying it would hand the agent nothing, and
+  // with nothing kept the spot check would pass vacuously ("0/0 clean"). Treat it as unfit: full on-device path.
+  const present = lines.filter((l) => l.trim()).length;
+  if (present && (kept.length === 0 || (present >= 8 && kept.length / present < 0.05))) {
+    return { stale: `recipe would drop ${present - kept.length} of ${present} line(s), leaving the agent almost nothing`, unfit: true } as TabOut;
+  }
   // Code replaces detector hits first; Nano judges what is left (judgeText), the agent gets shareText.
   const sc = scrub(kept.map((l) => ({ n: l.n, text: l.text })), host, pz);
   const shareText = new Map(sc.share.map((x) => [x.n, x.text]));
@@ -160,7 +166,8 @@ export interface PageOutcome {
   handles: Map<string, string>;
   /** What the recipe lookup found (for the extension's recipe queue): null when recipes are not in use. */
   lookup: RecipeLookup | null;
-  recipeState: "applied" | "stale" | "none" | "off";
+  /** unfit: the recipe would drop (nearly) the whole page; it is marked stale but NOT rebuilt automatically. */
+  recipeState: "applied" | "stale" | "unfit" | "none" | "off";
 }
 
 /**
@@ -184,7 +191,7 @@ export async function processCapture(
       if (r.stale) {
         await d.recipes.markStale(lookup.recipe, r.stale);
         recipeNote = `recipe stale (${r.stale}); marked stale and fell back to the full on-device path`;
-        recipeState = "stale";
+        recipeState = r.unfit ? "unfit" : "stale";
         L(recipeNote);
       } else { out = r; recipeState = "applied"; }
     } else {

@@ -361,6 +361,8 @@ async function processVisit(s: Session, v: Visit) {
     v.error = undefined;
     if (o.recipeState === "applied") v.recipe = { state: "applied", rules: o.lookup?.recipe?.regions, note: o.lookup?.driftedFrom ? "layout drifted; all rules still match" : undefined };
     else if (o.recipeState === "stale") { v.recipe = { state: "stale", note: "spot check failed; a new recipe will be built" }; queueRecipe(v); }
+    // Not rebuilt automatically: a new recipe costs a credit and would likely be cut the same way.
+    else if (o.recipeState === "unfit") v.recipe = { state: "failed", note: "the recipe would hide almost the whole page, so this page used the full on-device path; press Send layout to try a new recipe" };
     else if (o.recipeState === "none") queueRecipe(v);
     else v.recipe = { state: "off", note: "recipes not in use" };
   } catch (e: any) {
