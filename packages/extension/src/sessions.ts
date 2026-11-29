@@ -82,6 +82,10 @@ const changed = () => { version++; listeners.forEach((f) => f()); schedulePersis
 export const subscribe = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
 export const getVersion = () => version;
 export const all = () => [...sessions.values()];
+/** Map key: one Session per tab, and several tabs can share one code (shared together). */
+const idOf = (s: Pick<Session, "code" | "tab">) => `${s.code.toLowerCase()}|${s.tab.tabId}`;
+/** Every tab session under one access code (in the order the tabs were shared). */
+export const members = (code: string) => all().filter((s) => s.code.toLowerCase() === code.trim().toLowerCase());
 export const active = (now = Date.now()) => all().filter((s) => !s.revoked && s.expiresAt > now);
 
 export interface Config {
@@ -140,12 +144,17 @@ export async function restore() {
   const d = r?.[KEY];
   if (!d) return;
   counter = Math.max(counter, d.counter ?? 1);
+  // Tabs shared together had one placeholder table and one handle map; restore them as one again.
+  const shared = new Map<string, { pz: Pseudonymizer; handles: Map<string, string> }>();
   for (const raw of d.sessions ?? []) {
-    if (sessions.has(raw.code.toLowerCase())) continue;
-    const s: Session = { ...raw, reading: undefined, pz: Pseudonymizer.fromJSON(raw.pz), handles: new Map(raw.handles), visits: raw.visits };
+    if (sessions.has(idOf(raw))) continue;
+    const code = String(raw.code).toLowerCase();
+    const g = shared.get(code) ?? { pz: Pseudonymizer.fromJSON(raw.pz), handles: new Map<string, string>(raw.handles) };
+    shared.set(code, g);
+    const s: Session = { ...raw, reading: undefined, pz: g.pz, handles: g.handles, visits: raw.visits };
     // Work that was in flight when the worker stopped: the snapshot is gone, so it is captured again on the next visit.
     for (const v of s.visits) if (v.status === "queued" || v.status === "processing") { v.status = "error"; v.error = "interrupted; open the page again to process it"; }
-    sessions.set(s.code.toLowerCase(), s);
+    sessions.set(idOf(s), s);
   }
   version++;
   listeners.forEach((f) => f());
@@ -172,58 +181,87 @@ function badge(s: Session) {
 }
 
 export function upsertBundle(s: Session) {
+  const g = members(s.code);
   bridge.send({
     type: "bundle_upsert",
-    bundle: { code: s.code, tabs: [s.tab], createdAt: s.createdAt, expiresAt: s.expiresAt, revoked: s.revoked, pages: s.visits.filter((v) => v.status === "done").length },
+    bundle: {
+      code: s.code, tabs: g.map((m) => m.tab), createdAt: s.createdAt, expiresAt: s.expiresAt, revoked: s.revoked,
+      pages: g.reduce((n, m) => n + m.visits.filter((v) => v.status === "done").length, 0),
+    },
   });
 }
-/** After (re)connecting to the server, tell it about every live code again. */
-export function announceAll() { active().forEach(upsertBundle); }
+/** After (re)connecting to the server, tell it about every live code again (once per code). */
+export function announceAll() { codes().forEach((c) => upsertBundle(members(c)[0])); }
+/** The live access codes, each once. */
+export const codes = (now = Date.now()) => [...new Set(active(now).map((s) => s.code))];
 
 // ---------- sharing ----------
-export async function share(tab: { id: number; url: string; title: string; host: string }, minutes: number): Promise<Session> {
-  const existing = active().find((s) => s.tab.tabId === tab.id);
-  if (existing) return existing; // one code per tab
-  // A tab shared before in this browser session keeps its processed pages and placeholders: unchanged pages are
-  // not processed again (the content hash decides), and the same person keeps the same placeholder.
-  const prev = all().filter((s) => s.tab.tabId === tab.id).sort((a, b) => b.createdAt - a.createdAt)[0];
-  const s: Session = {
-    code: `a#${counter++}`, tab: { tabId: tab.id, url: tab.url, title: rescan(tab.title), host: tab.host },
-    createdAt: Date.now(), expiresAt: Date.now() + minutes * 60_000, revoked: false, closed: false,
-    visits: prev ? prev.visits : [], currentKey: undefined,
-    pz: prev ? prev.pz : new Pseudonymizer(policy()?.pii_mode ?? "tokenize", ""), handles: prev ? prev.handles : new Map(), reads: 0,
-  };
-  if (prev) sessions.delete(prev.code.toLowerCase()); // its pages now belong to the new code
-  sessions.set(s.code.toLowerCase(), s);
-  upsertBundle(s);
+type ShareTab = { id: number; url: string; title: string; host: string };
+/** Share one tab under a new code (see shareTabs); a tab that is already shared returns its existing session. */
+export async function share(tab: ShareTab, minutes: number): Promise<Session> {
+  return (await shareTabs([tab], minutes))[0] ?? active().find((s) => s.tab.tabId === tab.id)!;
+}
+/**
+ * Share the selected tabs under ONE new access code. Tabs that are already shared keep their own code.
+ * The tabs share one placeholder table, so the same person has the same {{pii:…}} placeholder in every tab.
+ * A tab shared before in this browser session keeps its processed pages when its placeholders can carry over:
+ * unchanged pages are not processed again (the content hash decides).
+ */
+export async function shareTabs(tabs: ShareTab[], minutes: number): Promise<Session[]> {
+  const live = new Set(active().map((s) => s.tab.tabId));
+  const fresh = tabs.filter((t, i) => !live.has(t.id) && tabs.findIndex((x) => x.id === t.id) === i);
+  if (!fresh.length) return [];
+  const prevOf = (id: number) => all().filter((s) => s.tab.tabId === id).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const donor = fresh.map((t) => prevOf(t.id)).find(Boolean); // reuse one earlier placeholder table, if any
+  const pz = donor?.pz ?? new Pseudonymizer(policy()?.pii_mode ?? "tokenize", "");
+  const handles = donor?.handles ?? new Map<string, string>();
+  const code = `a#${counter++}`;
+  const now = Date.now();
+  const group: Session[] = fresh.map((tab) => {
+    const prev = prevOf(tab.id);
+    if (prev) sessions.delete(idOf(prev)); // its pages now belong to the new code
+    return {
+      code, tab: { tabId: tab.id, url: tab.url, title: rescan(tab.title), host: tab.host },
+      createdAt: now, expiresAt: now + minutes * 60_000, revoked: false, closed: false,
+      // Pages processed with a different placeholder table are processed again, so placeholders stay consistent.
+      visits: prev && prev.pz === pz ? prev.visits : [], currentKey: undefined,
+      pz, handles, reads: 0,
+    };
+  });
+  group.forEach((s) => sessions.set(idOf(s), s));
+  upsertBundle(group[0]);
   changed();
-  await inject(s);
-  void captureNow(s, true);
-  return s;
+  for (const s of group) { await inject(s); void captureNow(s, true); }
+  return group;
 }
 /** Stop sharing now. The code stops working immediately. */
 export function revoke(code: string) {
-  const s = sessions.get(code.toLowerCase());
-  if (!s) return;
-  s.revoked = true;
-  bridge.send({ type: "bundle_revoke", code: s.code });
-  badge(s);
+  const g = members(code);
+  if (!g.length) return;
+  for (const s of g) { s.revoked = true; badge(s); }
+  bridge.send({ type: "bundle_revoke", code: g[0].code });
   changed();
 }
 export function extend(code: string, minutes: number) {
-  const s = sessions.get(code.toLowerCase());
-  if (!s) return;
-  s.expiresAt = Math.max(s.expiresAt, Date.now()) + minutes * 60_000;
-  upsertBundle(s);
+  const g = members(code);
+  if (!g.length) return;
+  const until = Math.max(g[0].expiresAt, Date.now()) + minutes * 60_000;
+  for (const s of g) s.expiresAt = until;
+  upsertBundle(g[0]);
   changed();
 }
-export const handleValue = (code: string, name: string) => sessions.get(code.toLowerCase())?.handles.get(name);
+export const handleValue = (code: string, name: string) => members(code)[0]?.handles.get(name);
+/** The tab session under a code that holds a given page (visit key). */
+const owning = (code: string, key: string) => {
+  for (const s of members(code)) { const v = s.visits.find((x) => x.key === key); if (v) return { s, v }; }
+  return null;
+};
 
 /** Bring the user to a page of the pathway: focus its tab, and load its URL if the tab has moved on. */
 export async function goto(code: string, key: string) {
-  const s = sessions.get(code.toLowerCase());
-  const v = s?.visits.find((x) => x.key === key);
-  if (!s || !v) return;
+  const hit = owning(code, key);
+  if (!hit) return;
+  const { s, v } = hit;
   const tab = await chrome.tabs.get(s.tab.tabId).catch(() => null);
   if (!tab) { // the tab was closed: open the page in a new tab (not shared)
     await chrome.tabs.create({ url: v.url, active: true });
@@ -418,14 +456,14 @@ function queueRecipe(v: Visit, userAsked = false) {
 }
 /** "Send layout" button (policy "ask", or retry after a failure). */
 export function sendLayout(code: string, key: string) {
-  const v = sessions.get(code.toLowerCase())?.visits.find((x) => x.key === key);
+  const v = owning(code, key)?.v;
   if (v) { queueRecipe(v, true); changed(); }
 }
 /** "Process again": uses the page's snapshot, or captures it again if the tab is showing it. */
 export function reread(code: string, key: string) {
-  const s = sessions.get(code.toLowerCase());
-  const v = s?.visits.find((x) => x.key === key);
-  if (!s || !v) return;
+  const hit = owning(code, key);
+  if (!hit) return;
+  const { s, v } = hit;
   if (v.cap) { enqueueProcess(s, v); changed(); }
   else if (s.currentKey === key) { v.processedHash = undefined; void captureNow(s, false); }
   else { v.error = "open the page again to process it (its snapshot was cleared when the browser worker restarted)"; changed(); }
@@ -481,15 +519,15 @@ async function pumpRecipes() {
 
 // ---------- agent read: the tab's whole pathway ----------
 export async function answerRead(code: string, purpose: string): Promise<CaptureResult> {
-  const s = sessions.get(code.toLowerCase());
-  if (!s) throw new Error("UNKNOWN_CODE");
-  if (s.revoked) throw new Error("REVOKED");
-  if (s.expiresAt <= Date.now()) throw new Error("EXPIRED");
-  readStarted(s);
+  const g = members(code);
+  if (!g.length) throw new Error("UNKNOWN_CODE");
+  if (g[0].revoked) throw new Error("REVOKED");
+  if (g[0].expiresAt <= Date.now()) throw new Error("EXPIRED");
+  g.forEach(readStarted);
   try {
-    return await assembleRead(s, purpose);
+    return await assembleRead(g, purpose);
   } finally {
-    readFinished(s);
+    g.forEach(readFinished);
   }
 }
 
@@ -497,33 +535,36 @@ export async function answerRead(code: string, purpose: string): Promise<Capture
 const READ_GLOW_MS = 2_500;
 const readGlowTimers = new Map<string, ReturnType<typeof setTimeout>>();
 function readStarted(s: Session) {
-  clearTimeout(readGlowTimers.get(s.code));
+  clearTimeout(readGlowTimers.get(idOf(s)));
   s.reading = "waiting";
   changed();
 }
 function readFinished(s: Session) {
   s.reading = "reading";
   changed();
-  clearTimeout(readGlowTimers.get(s.code));
-  readGlowTimers.set(s.code, setTimeout(() => { s.reading = undefined; readGlowTimers.delete(s.code); changed(); }, READ_GLOW_MS));
+  clearTimeout(readGlowTimers.get(idOf(s)));
+  readGlowTimers.set(idOf(s), setTimeout(() => { s.reading = undefined; readGlowTimers.delete(idOf(s)); changed(); }, READ_GLOW_MS));
 }
 
-async function assembleRead(s: Session, purpose: string): Promise<CaptureResult> {
-  if (!s.closed) await captureNow(s, false); // refresh the page the tab shows now
+async function assembleRead(g: Session[], purpose: string): Promise<CaptureResult> {
+  const s = g[0]; // the group shares one placeholder table (s.pz)
+  await Promise.all(g.filter((m) => !m.closed).map((m) => captureNow(m, false))); // refresh what each tab shows now
+  const visits = () => g.flatMap((m) => m.visits);
+  const setReading = (r: Session["reading"]) => { g.forEach((m) => (m.reading = r)); changed(); };
   const t0 = Date.now();
   // Blue while the read waits for pages still being processed; green once it is gathering and returning them.
-  const pendingNow = () => s.visits.some((v) => v.status === "queued" || v.status === "processing");
-  if (!pendingNow()) { s.reading = "reading"; changed(); }
+  const pendingNow = () => visits().some((v) => v.status === "queued" || v.status === "processing");
+  if (!pendingNow()) setReading("reading");
   while (pendingNow() && Date.now() - t0 < 100_000) await sleep(500);
-  s.reading = "reading";
-  changed();
+  setReading("reading");
   const notes: string[] = [];
-  const pending = s.visits.filter((v) => v.status === "queued" || v.status === "processing").length;
+  if (g.length > 1) notes.push(`${g.length} tabs are shared under ${s.code}`);
+  const pending = visits().filter((v) => v.status === "queued" || v.status === "processing").length;
   if (pending) notes.push(`${pending} page(s) still processing on-device; read again shortly for them`);
-  const failed = s.visits.filter((v) => v.status === "error");
+  const failed = visits().filter((v) => v.status === "error");
   if (failed.length) notes.push(`${failed.length} page(s) could not be processed: ${failed.map((v) => v.error).join("; ").slice(0, 200)}`);
   // Most recent first until the size budget is used, then presented in visiting order.
-  const done = s.visits.filter((v) => v.status === "done" && v.site).sort((a, b) => b.lastSeen - a.lastSeen);
+  const done = visits().filter((v) => v.status === "done" && v.site).sort((a, b) => b.lastSeen - a.lastSeen);
   const picked: Visit[] = [];
   let used = 0;
   for (const v of done) {
@@ -540,25 +581,34 @@ async function assembleRead(s: Session, purpose: string): Promise<CaptureResult>
     return { ...v.site!, markdown: md.text, title: ti.text, seenAt: v.lastSeen, visits: v.count };
   });
   if (revealedTotal) notes.push(`${revealedTotal} value(s) you named in the request are shown as is (already known to the agent)`);
-  if (!sites.length && !pending) notes.push("no page of this tab has been processed yet");
-  s.reads++;
+  if (!sites.length && !pending) notes.push(g.length > 1 ? "no page of these tabs has been processed yet" : "no page of this tab has been processed yet");
+  g.forEach((m) => m.reads++);
   changed();
   return { code: s.code, sites, notes };
 }
 
 /** Placeholder -> real value for one code (shown only in the side panel). */
-export const placeholders = (code: string) => [...(sessions.get(code.toLowerCase())?.pz.values ?? new Map())];
+export const placeholders = (code: string) => [...(members(code)[0]?.pz.values ?? new Map())];
 
 // ---------- what the side panel shows ----------
 export type VisitView = Omit<Visit, "cap" | "skel" | "verified"> & { verified: boolean; canReprocess: boolean };
 export interface SessionView {
-  code: string; tab: TabRef; createdAt: number; expiresAt: number; closed: boolean; currentKey?: string; reads: number; reading?: "waiting" | "reading";
+  /** tab: the first tab; tabs: every tab shared under this code. closed: every tab is closed. */
+  code: string; tab: TabRef; tabs: TabRef[]; createdAt: number; expiresAt: number; closed: boolean;
+  /** currentKey: the first tab's current page; currentKeys: the page each tab shows now. */
+  currentKey?: string; currentKeys: string[]; reads: number; reading?: "waiting" | "reading";
   visits: VisitView[]; placeholders: [string, string][]; handles: string[];
 }
 export function views(now = Date.now()): SessionView[] {
-  return active(now).map((s) => ({
-    code: s.code, tab: s.tab, createdAt: s.createdAt, expiresAt: s.expiresAt, closed: s.closed, currentKey: s.currentKey, reads: s.reads, reading: s.reading,
-    visits: s.visits.map(({ cap, skel: _skel, verified, ...v }) => ({ ...v, verified: !!verified, canReprocess: !!cap || s.currentKey === v.key })),
-    placeholders: [...s.pz.values], handles: [...s.handles.keys()],
-  }));
+  return codes(now).map((code) => {
+    const g = members(code), s = g[0];
+    const current = g.map((m) => m.currentKey).filter((k): k is string => !!k);
+    return {
+      code: s.code, tab: s.tab, tabs: g.map((m) => m.tab), createdAt: s.createdAt, expiresAt: s.expiresAt,
+      closed: g.every((m) => m.closed), currentKey: s.currentKey, currentKeys: current, reads: s.reads,
+      reading: g.find((m) => m.reading === "reading")?.reading ?? g.find((m) => m.reading)?.reading,
+      visits: g.flatMap((m) => m.visits.map(({ cap, skel: _skel, verified, ...v }) => ({ ...v, verified: !!verified, canReprocess: !!cap || m.currentKey === v.key }))),
+      placeholders: [...s.pz.values], handles: [...s.handles.keys()],
+    };
+  });
 }

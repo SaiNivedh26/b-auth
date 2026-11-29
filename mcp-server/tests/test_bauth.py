@@ -268,3 +268,40 @@ async def test_pair_once_then_reconnect_with_token():
             await bad.recv()
     finally:
         await br2.stop()
+
+
+async def test_one_code_for_several_tabs():
+    """The extension shares selected tabs under ONE code: the bundle lists every tab, bauth_list shows them all,
+    and one read for the code is answered once (the extension gathers the pages of every tab)."""
+    reg, br = await start()
+    try:
+        ws = await pair(br)
+        tabs = [dict(tabId=1, url="http://x.test/a", title="A", host="x.test"),
+                dict(tabId=2, url="http://y.test/b", title="B", host="y.test")]
+        await ws.send(json.dumps({"type": "bundle_upsert", "bundle": bundle("a#4", tabs=tabs, pages=3)}))
+        import asyncio
+        await asyncio.sleep(0.1)
+        b = reg.check("a#4")
+        assert [t.host for t in b.tabs] == ["x.test", "y.test"] and b.pages == 3
+
+        import bauth_mcp.server as srv
+        srv.registry.upsert(b)
+        listed = srv.local_list()
+        assert "a#4: x.test (A); y.test (B)" in listed
+
+        async def fake_ext():
+            req = json.loads(await ws.recv())
+            assert req["code"] == "a#4"
+            site = lambda h: dict(host=h, title=h, markdown=f"from {h}", receipt=dict(host=h, shared=1, redacted=0,
+                                  withheld=0, handles=0, steps=[], notes=[]))
+            await ws.send(json.dumps({"type": "capture_result", "id": req["id"], "result": dict(
+                code="a#4", sites=[site("x.test"), site("y.test")], notes=["2 tabs are shared under a#4"])}))
+
+        t = asyncio.create_task(fake_ext())
+        res = await br.request_capture("a#4", "", timeout=5)
+        await t
+        assert [s["host"] for s in res["sites"]] == ["x.test", "y.test"]
+        rendered = srv.render(res)
+        assert "from x.test" in rendered and "from y.test" in rendered and "2 tabs are shared under a#4" in rendered
+    finally:
+        await br.stop()

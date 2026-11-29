@@ -193,9 +193,10 @@ let lastCodes = "";
 let lastNano: boolean | null = null;
 function syncHosted() {
   if (!HOSTED || !status.account) return;
-  const codes = S.active().map((s) => ({
-    code: s.code, tabs: [{ host: s.tab.host, title: s.tab.title }], expiresAt: s.expiresAt, revoked: s.revoked,
-    pages: s.visits.filter((v) => v.status === "done").length,
+  // One entry per access code, listing every tab shared under it.
+  const codes = S.views().map((v) => ({
+    code: v.code, tabs: v.tabs.map((t) => ({ host: t.host, title: t.title })), expiresAt: v.expiresAt, revoked: false,
+    pages: v.visits.filter((x) => x.status === "done").length,
   }));
   const j = JSON.stringify(codes);
   if (j !== lastCodes) { lastCodes = j; void offscreen("codes", { codes }).catch(() => { lastCodes = ""; }); }
@@ -271,7 +272,7 @@ chrome.runtime.onConnect.addListener((port) => {
         await account(async () => { const r = await Acct.rotateToken(); port.postMessage({ type: "token", token: r.token }); });
         break;
       }
-      case "share": await S.share(m.tab, m.minutes); break;
+      case "share": await S.shareTabs(Array.isArray(m.tabs) ? m.tabs : [m.tab], m.minutes); break; // one code for all of them
       case "stop": S.revoke(m.code); break;
       case "extend": S.extend(m.code, m.minutes); break;
       case "reread": S.reread(m.code, m.key); break;

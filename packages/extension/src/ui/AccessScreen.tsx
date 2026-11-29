@@ -54,9 +54,11 @@ interface Props {
 
 export function AccessScreen({ tabs, activeTabId, sessions, paired, nanoReady, now, copied, onCopy, onShare, onStop, onExtend, onGoto, onOpenPage }: Props) {
   const [filter, setFilter] = useState("");
-  const [sel, setSel] = useState<Set<number>>(new Set());
-  const [durationIdx, setDurationIdx] = useState(3); // 1 h
-  const sharedTabIds = new Set(sessions.map((s) => s.tab.tabId));
+  // Dev-only (mock preview): ?sel=<tab id> and ?dur=<index> pre-set the selection and the knob, for screenshots.
+  const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
+  const [sel, setSel] = useState<Set<number>>(() => new Set(dev?.get("sel") ? dev.get("sel")!.split(",").map(Number) : []));
+  const [durationIdx, setDurationIdx] = useState(dev?.get("dur") ? Number(dev.get("dur")) : 3); // 1 h
+  const sharedTabIds = new Set(sessions.flatMap((s) => (s.tabs ?? [s.tab]).map((t) => t.tabId)));
   const shown = useMemo(
     () => tabs
       .filter((t) => !sharedTabIds.has(t.id) && (t.title + t.host).toLowerCase().includes(filter.toLowerCase()))
@@ -88,7 +90,12 @@ export function AccessScreen({ tabs, activeTabId, sessions, paired, nanoReady, n
                 <button className="btn-ghost-sm" onClick={() => onExtend(s.code, 15)} aria-label={`Add 15 minutes to ${s.code}`}><Plus size={14} />15 min</button>
               </div>
             </div>
-            <div className="code-meta">{s.closed ? "Tab closed · " : ""}{s.tab.host} · {s.tab.title}</div>
+            <div className="code-meta">
+              {s.closed ? ((s.tabs?.length ?? 1) > 1 ? "Tabs closed · " : "Tab closed · ") : ""}
+              {(s.tabs?.length ?? 1) > 1
+                ? `${s.tabs.length} tabs · ${[...new Set(s.tabs.map((t) => t.host))].join(", ")}`
+                : `${s.tab.host} · ${s.tab.title}`}
+            </div>
             {s.reading && (
               <div className={`read-banner read-banner--${s.reading}`} role="status">
                 <span className="read-banner-dot" />
@@ -102,7 +109,7 @@ export function AccessScreen({ tabs, activeTabId, sessions, paired, nanoReady, n
 
             <ul className="pathway" aria-label={`Pages of ${s.code}`}>
               {[...s.visits].sort((a, b) => b.lastSeen - a.lastSeen).map((v) => (
-                <li key={v.key} className={`pathway-row${v.key === s.currentKey ? " pathway-row--current" : ""}`}>
+                <li key={v.key} className={`pathway-row${(s.currentKeys ?? [s.currentKey]).includes(v.key) ? " pathway-row--current" : ""}`}>
                   <span className={`pathway-dot pathway-dot--${v.status}`} title={STATUS_LABEL[v.status]} aria-label={STATUS_LABEL[v.status]} />
                   <button className="pathway-main" onClick={() => onGoto(s.code, v.key)} title="Go to this page">
                     <span className="pathway-title">{v.title || v.path}</span>

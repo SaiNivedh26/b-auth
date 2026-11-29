@@ -45,6 +45,7 @@ export function installChromeMock() {
     policy: { source: "remote-config", values: { allow_cloud_recipes: "on" } },
     sessions: [{
       code: "a#1", tab: { tabId: 11, url: sampleTabs[0].url, title: sampleTabs[0].title, host: "dc171pyg4k4gz.cloudfront.net" },
+      tabs: [{ tabId: 11, url: sampleTabs[0].url, title: sampleTabs[0].title, host: "dc171pyg4k4gz.cloudfront.net" }], currentKeys: ["k3"],
       createdAt: t0 - 600_000, expiresAt: t0 + 3_000_000, closed: false, currentKey: "k3", reads: 2,
       visits: [
         page(1, "Receivables", "3fa9c1d2e4b5aa", "done", { state: "applied", rules: [{ match: { header: "customer" }, action: "redact", kind: "pii.email" }, { match: { tag: "nav" }, action: "drop" }] }, 3, 120_000),
@@ -87,10 +88,13 @@ export function installChromeMock() {
             if (m.type === "rotateToken") { state.status.account = { ...state.status.account, hasToken: true }; setTimeout(() => listeners.forEach((f) => f({ type: "token", token: "bauth_DEMO-token-not-real-shown-once-in-the-panel" })), 30); }
             if (m.type === "stop") state.sessions = state.sessions.filter((s: any) => s.code !== m.code);
             if (m.type === "extend") state.sessions.forEach((s: any) => { if (s.code === m.code) s.expiresAt += m.minutes * 60_000; });
-            if (m.type === "share") state.sessions.push({
-              code: `a#${counter++}`, tab: { tabId: m.tab.id, url: m.tab.url, title: m.tab.title, host: m.tab.host },
-              createdAt: Date.now(), expiresAt: Date.now() + m.minutes * 60_000, closed: false, currentKey: undefined, reads: 0, visits: [], placeholders: [], handles: [],
-            });
+            if (m.type === "share") {
+              const tabs = (m.tabs ?? [m.tab]).map((t: any) => ({ tabId: t.id, url: t.url, title: t.title, host: t.host }));
+              state.sessions.push({
+                code: `a#${counter++}`, tab: tabs[0], tabs,
+                createdAt: Date.now(), expiresAt: Date.now() + m.minutes * 60_000, closed: false, currentKey: undefined, currentKeys: [], reads: 0, visits: [], placeholders: [], handles: [],
+              });
+            }
             push();
           },
         };

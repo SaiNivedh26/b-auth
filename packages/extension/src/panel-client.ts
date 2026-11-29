@@ -42,9 +42,10 @@ const send = (m: Record<string, unknown>) => port?.postMessage(m);
 
 export const pair = (code: string) => send({ type: "pair", code });
 /** Asks for site access first: that prompt needs the user's click, so it is made here, in the panel. */
-export async function share(tab: { id: number; url: string; title: string; host: string }, minutes: number) {
+/** Shares the selected tabs under ONE access code. */
+export async function share(tabs: { id: number; url: string; title: string; host: string }[], minutes: number) {
   await chrome.permissions.request({ origins: ["<all_urls>"] }).catch(() => false);
-  send({ type: "share", tab, minutes });
+  send({ type: "share", tabs, minutes });
 }
 export const stop = (code: string) => send({ type: "stop", code });
 export const extend = (code: string, minutes: number) => send({ type: "extend", code, minutes });

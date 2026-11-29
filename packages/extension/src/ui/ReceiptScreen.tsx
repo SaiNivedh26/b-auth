@@ -34,7 +34,7 @@ export function ReceiptScreen({ sessions, now, open, onOpen, onReread, onSendLay
         <div className="card" key={s.code}>
           <div className="receipt-title-row">
             <span className="section-title-lg">{s.code}</span>
-            <span className="section-count">{s.tab.host} · {s.visits.length} page(s)</span>
+            <span className="section-count">{(s.tabs?.length ?? 1) > 1 ? `${s.tabs.length} tabs` : s.tab.host} · {s.visits.length} page(s)</span>
           </div>
           {[...s.visits].sort((a, b) => b.lastSeen - a.lastSeen).map((v) => {
             const id = `${s.code}|${v.key}`;

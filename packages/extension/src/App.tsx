@@ -100,7 +100,7 @@ export function App() {
               <AccessScreen
                 tabs={tabs} activeTabId={activeTabId} sessions={sessions} paired={paired} nanoReady={status!.nano.state === "ready"} now={now} copied={copied}
                 onCopy={copy}
-                onShare={(chosen, minutes) => chosen.forEach((t) => P.share(t, minutes))}
+                onShare={(chosen, minutes) => P.share(chosen, minutes)}
                 onStop={P.stop}
                 onExtend={P.extend}
                 onGoto={P.goto}

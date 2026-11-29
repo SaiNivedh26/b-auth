@@ -192,4 +192,29 @@ describe("shared-tab sessions", () => {
     const views = fresh.views();
     expect(views[0].visits[0]).not.toHaveProperty("cap");
   });
+
+  it("tabs shared together get ONE code: one read covers them all, one placeholder table, one stop", async () => {
+    const A = { id: 21, url: h.page.url, title: "Dashboard A", host: "ag.example.com" };
+    const B = { id: 22, url: h.page.url, title: "Dashboard B", host: "ops.example.com" };
+    const g = await S.shareTabs([A, B, A], 30); // a duplicate selection is ignored
+    await settle();
+    expect(g).toHaveLength(2);
+    expect(new Set(g.map((x) => x.code)).size).toBe(1);
+    const code = g[0].code;
+    expect(g[0].pz).toBe(g[1].pz); // same person -> same placeholder in every tab of the code
+    const v = S.views().filter((x) => x.code === code);
+    expect(v).toHaveLength(1);
+    expect(v[0].tabs.map((t) => t.tabId)).toEqual([21, 22]);
+    expect(h.sent.some((m: any) => m.type === "bundle_upsert" && m.bundle.code === code && m.bundle.tabs.length === 2)).toBe(true);
+    expect(await S.shareTabs([A], 30)).toEqual([]); // an already shared tab keeps its code
+
+    const r = await (async () => { const p = S.answerRead(code, ""); await settle(); return p; })();
+    expect(r.sites.length).toBeGreaterThanOrEqual(2); // pages from both tabs
+    expect(r.notes).toContain(`2 tabs are shared under ${code}`);
+
+    S.extend(code, 15);
+    expect(g[0].expiresAt).toBe(g[1].expiresAt);
+    S.revoke(code);
+    expect(S.active().some((x) => x.code === code)).toBe(false);
+  });
 });
