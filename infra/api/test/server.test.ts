@@ -78,6 +78,16 @@ it("creates and rotates the MCP token; only the hash is stored and the old one s
   expect((await (await post("/account", idt("bob"))).json()).token).toBeUndefined(); // never shown again
 });
 
+it("counts demo downloads by people and redirects to the file", async () => {
+  const get = (ua: string) => fetch(`${base}/bauth-demo.zip`, { redirect: "manual", headers: { "user-agent": ua } });
+  const r = await get("Mozilla/5.0 Chrome/138");
+  expect(r.status).toBe(302);
+  expect(r.headers.get("location")).toBe("https://bauth-demo.web.app/files/bauth-demo.zip");
+  await get("curl/8.0");
+  const n = [...store.reads.entries()].filter(([k]) => k.startsWith("downloads/")).reduce((a, [, v]) => a + v, 0);
+  expect(n).toBe(1); // the curl request was not counted
+});
+
 it("disabled accounts are refused", async () => {
   await post("/account", idt("carol"));
   store.users.get("carol")!.disabled = true;

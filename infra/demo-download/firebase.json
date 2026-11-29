@@ -4,15 +4,22 @@
     "public": "public",
     "ignore": ["**/.*"],
     "redirects": [{ "source": "/", "destination": "/bauth-demo.zip", "type": 302 }],
+    "rewrites": [
+      { "source": "/bauth-demo.zip", "run": { "serviceId": "bauth-api", "region": "us-central1" } }
+    ],
     "headers": [
       {
-        "source": "/bauth-demo.zip",
+        "source": "/files/bauth-demo.zip",
         "headers": [
           { "key": "Content-Type", "value": "application/zip" },
           { "key": "Content-Disposition", "value": "attachment; filename=\"bauth-demo.zip\"" },
           { "key": "Cache-Control", "value": "no-cache" },
           { "key": "X-Content-Type-Options", "value": "nosniff" }
         ]
+      },
+      {
+        "source": "/bauth-demo.zip",
+        "headers": [{ "key": "Cache-Control", "value": "no-store" }]
       }
     ]
   }

@@ -31,6 +31,8 @@ export interface Presence { seenAt: number; nanoReady: boolean }
 /** Firestore document ID for a share code like "a#1". */
 export const codeId = (code: string) => code.trim().toLowerCase().replace(/[^a-z0-9]/g, "-");
 const day = (now: number) => new Date(now).toISOString().slice(0, 10).replace(/-/g, "");
+/** Download stats are kept per India day (UTC+5:30), the team's time zone; infra/scripts/stats.sh reads them the same way. */
+export const istDay = (now: number) => day(now + 330 * 60_000);
 
 export interface User {
   uid: string;
@@ -54,6 +56,8 @@ export interface Store {
   userForToken(hash: string): Promise<string | null>;
   /** The welcome tips were shown: the account is no longer new. */
   markWelcomed(uid: string): Promise<void>;
+  /** One more download of the demo extension (stats/downloads and stats/downloads/days/{istDay}). */
+  countDownload(now: number): Promise<void>;
 
   // ---- relay (Phase 3) ----
   codes(uid: string): Promise<SharedCode[]>;
@@ -148,6 +152,7 @@ export function memoryStore(): Store & {
     },
     async userForToken(hash: string) { return tokens.get(hash) ?? null; },
     async markWelcomed(uid: string) { const u = users.get(uid); if (u) u.welcomed = true; },
+    async countDownload(now: number) { const k = `downloads/${istDay(now)}`; self.reads.set(k, (self.reads.get(k) ?? 0) + 1); },
   };
   return self;
 }
@@ -185,6 +190,13 @@ export async function firestoreStore(): Promise<Store> {
       });
     },
     async markWelcomed(uid) { await userRef(uid).update({ welcomed: true }).catch(() => {}); },
+    async countDownload(now) {
+      const total = db.collection("stats").doc("downloads");
+      const b = db.batch();
+      b.set(total, { total: FieldValue.increment(1), lastAt: now }, { merge: true });
+      b.set(total.collection("days").doc(istDay(now)), { count: FieldValue.increment(1) }, { merge: true });
+      await b.commit();
+    },
     async userForToken(hash) {
       const snap = await tokenRef(hash).get();
       return snap.exists ? (snap.get("uid") as string) : null;

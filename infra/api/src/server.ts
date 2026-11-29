@@ -16,6 +16,9 @@ const VERSION = process.env.K_REVISION ?? "local";
 /** Only the B-Auth extension may call /account from a browser (its ID is fixed by the manifest key). */
 export const EXTENSION_ORIGIN = "chrome-extension://apgoefkcmnggjfgkijbkohlahoeklkec";
 const ROTATE_EVERY_MS = 10_000;
+/** Where the demo zip really lives (Firebase Hosting); /bauth-demo.zip on that site is rewritten here to be counted. */
+export const DOWNLOAD_FILE = "https://bauth-demo.web.app/files/bauth-demo.zip";
+const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python-requests|headless/i;
 
 export interface Deps { store: Store; verify: VerifyIdToken; now?: () => number; readWaitMs?: number; generate?: () => Promise<Generate> }
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void> | void;
@@ -65,6 +68,12 @@ export function createApp({ store, verify, now = Date.now, readWaitMs, generate 
 
   const routes: Record<string, Handler> = {
     "GET /health": (_req, res) => json(res, 200, { ok: true, service: "bauth-api", revision: VERSION }),
+    // Demo download: count it (people only, never fails the download), then hand over the file.
+    "GET /bauth-demo.zip": async (req, res) => {
+      if (!BOT.test(String(req.headers["user-agent"] ?? ""))) await store.countDownload(now()).catch(() => {});
+      res.writeHead(302, { location: DOWNLOAD_FILE, "cache-control": "no-store" });
+      res.end();
+    },
     // Stateless MCP: no sessions, so GET (server-sent stream) and DELETE (end session) are not offered.
     "POST /mcp": mcp,
     "GET /mcp": (_req, res) => { res.writeHead(405, { allow: "POST" }); res.end(); },
